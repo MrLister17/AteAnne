@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-01 Manila (D70, merged to `main`)_
+_Last updated: 2026-12-01 Manila (D70, deployed at `e006152`; production `/api/health` not yet checked)_
 
 ## Web Analytics (D70)
 

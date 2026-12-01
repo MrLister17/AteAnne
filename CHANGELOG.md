@@ -8,7 +8,7 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
-## Vercel Web Analytics (2026-12-01 Manila)
+## Vercel Web Analytics (2026-12-01 Manila) · merged to `main` and deployed
 
 Decision **D70**. No API, migration, money-rule or UI copy change.
 
@@ -16,6 +16,7 @@ Decision **D70**. No API, migration, money-rule or UI copy change.
 - **Nothing private leaves in the URL.** `beforeSend` drops the hash (join codes ride in `/join#code=`) and the query (`?event=`), and rewrites `/e/<id>` to `/e/[eventId]`. Only `?source=pwa` is kept so home-screen launches are visible. Rules live in `src/ui/analytics/redactAnalyticsUrl.ts` with unit tests in `tests/unit/analytics-url.test.ts`.
 - **Lockfile.** The package registry was unreachable from the session that made this change, so the `package-lock.json` entry was written by hand from the registry's published metadata (version, tarball, `sha512` integrity read twice and matched). `npm ci` in CI verifies the integrity.
 - **Checks.** The full check chain passed in CI run 46676941627 (271 unit, 94 integration, 89 browser). See [test report](docs/test-report.md).
+- **Release.** `main` was fast-forwarded to `e006152`, main CI run 46678307569 passed, and Vercel reported the production deployment as successful. Production `/api/health` was not checked from this session (the site was not reachable from it), so check it next session.
 
 ## Quick split, balance and payments (2026-12-01 Manila)
 
