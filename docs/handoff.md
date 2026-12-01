@@ -1,6 +1,12 @@
 # Handoff
 
-_Last updated: 2026-12-01 Manila (D69, deployed at `b3fe6e1`)_
+_Last updated: 2026-12-01 Manila (D70 on branch `feature/vercel-analytics`, pending CI; D69 deployed at `b3fe6e1`)_
+
+## Web Analytics (D70)
+
+- `<WebAnalytics />` in `src/app/layout.tsx` wraps `@vercel/analytics/next` so it can pass `beforeSend` (a function prop needs a client component). URL rules are in `src/ui/analytics/redactAnalyticsUrl.ts`. Add any new URL that carries a code or id there, with a case in `tests/unit/analytics-url.test.ts`.
+- The `package-lock.json` entry was written by hand because the registry was unreachable. If `npm ci` complains, run `npm install @vercel/analytics@2.0.1 --save-exact` and commit the regenerated lockfile.
+- Data appears in Vercel → Analytics after the deploy and a page visit. Content blockers can hide visits.
 
 ## Quick split, balances and QR pay (D69)
 

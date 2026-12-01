@@ -4,6 +4,7 @@ import { ServiceWorkerRegistrar } from "@/ui/pwa/ServiceWorkerRegistrar";
 import { TutorialProvider } from "@/ui/tutorial/TutorialProvider";
 import { SetupBanner } from "@/ui/pwa/SetupBanner";
 import { InstallProvider } from "@/ui/pwa/InstallProvider";
+import { WebAnalytics } from "@/ui/analytics/WebAnalytics";
 
 export const metadata: Metadata = {
   title: { default: "Hatian", template: "%s · Hatian" },
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SetupBanner />
         <InstallProvider><TutorialProvider>{children}</TutorialProvider></InstallProvider>
         <ServiceWorkerRegistrar />
+        <WebAnalytics />
       </body>
     </html>
   );

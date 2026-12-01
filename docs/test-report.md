@@ -1,5 +1,15 @@
 # Test report
 
+## Vercel Web Analytics (2026-12-01 Manila)
+
+D70 was prepared in a session that could not reach the npm registry, so `npm ci` and the check chain (`lint`, `typecheck`, `test:unit`, `test:integration`, `build`, `test:e2e`) were **not run** there. They run in CI on push and must pass before merging to `main`.
+
+| Check | Result |
+| --- | --- |
+| `redactAnalyticsUrl` cases from `tests/unit/analytics-url.test.ts`, run directly with Node 22.23.5 (`--experimental-strip-types`) | 8 of 8 passed |
+| `@vercel/analytics` 2.0.1 peer ranges against `next` 16.4.6 and `react` 19.3.1 | Satisfied (`next >= 13`, `react ^18 \|\| ^19`) |
+| Full check chain | Not run, pending CI |
+
 ## Quick split, balance and payments (2026-12-01 Manila)
 
 D69 was verified with Node 22.23.5, PostgreSQL 16, and synthetic events on isolated databases. The browser profiles use Chromium with iPhone 15 and 360px mobile viewports.

@@ -8,6 +8,15 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
+## Vercel Web Analytics (2026-12-01 Manila)
+
+Decision **D70**. No API, migration, money-rule or UI copy change.
+
+- **Page views and visitors.** `@vercel/analytics` 2.0.1 is added and `<WebAnalytics />` renders in the root layout, so the Vercel dashboard's Analytics tab starts counting once this is deployed. It is cookieless and loads from the site's own origin, so the existing Content Security Policy (`script-src 'self'`, `connect-src 'self'`) needs no change.
+- **Nothing private leaves in the URL.** `beforeSend` drops the hash (join codes ride in `/join#code=`) and the query (`?event=`), and rewrites `/e/<id>` to `/e/[eventId]`. Only `?source=pwa` is kept so home-screen launches are visible. Rules live in `src/ui/analytics/redactAnalyticsUrl.ts` with unit tests in `tests/unit/analytics-url.test.ts`.
+- **Lockfile.** The package registry was unreachable from the session that made this change, so the `package-lock.json` entry was written by hand from the registry's published metadata (version, tarball, `sha512` integrity read twice and matched). `npm ci` in CI verifies the integrity.
+- **Not yet verified.** The full check chain could not run in that session. See [test report](docs/test-report.md).
+
 ## Quick split, balance and payments (2026-12-01 Manila)
 
 Decision **D69**.
