@@ -30,6 +30,12 @@ test("preview and copy a manual reminder without sending it", async ({ page, con
   expect(copied).toContain("not a payment confirmation");
   expect(copied).not.toContain(key);
   await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  // An all-events reminder link opens the same preview with the current tasks.
+  const reminderLink = new URL(page.url());
+  reminderLink.searchParams.set("focus", "reminder");
+  await page.goto(reminderLink.toString());
+  await expect(sheet.getByTestId("reminder-preview")).toContainText("Reminder dinner");
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
   // The organizer said "I paid" but added no receipt: adding one is the main action, "didn't pay" the way out.
   await expect(page.getByTestId("next-status")).toHaveText("Add the receipt you paid");
   await page.getByTestId("next-card").getByRole("button", { name: "I didn’t pay for anything" }).click();

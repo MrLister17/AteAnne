@@ -1,6 +1,14 @@
 # Handoff
 
-_Last updated: 2026-11-26 Manila (Join steps D68, deployed at `654e09e`)_
+_Last updated: 2026-12-01 Manila (D69)_
+
+## Quick split, balances and QR pay (D69)
+
+- `/quick-split` opens a new draft and `/quick-split?event=<id>` targets an existing collecting event. `QuickSplitDraft.ts` interprets input locally. The review stays in memory until Save and the server validates all the posted fields.
+- `ReceiptService` writes explicit participants for quick splits. Legacy equal receipts keep their active-roster behavior. New events use the anonymous browser session, then persist the event, reviewed guests, first receipt and retry record together. Recovery keys retain their one-time reveal and can be rotated from People.
+- `/api/me/summary` returns an authorized, compact projection for site Home. Event Home uses the same task rules and supports the Home attention and reminder links. Pending confirmation is tracked separately from a payment that can be chased.
+- The payment QR remains private to the existing authorized viewer. The focused screen uses the report form and recipient decision APIs already used by Pay.
+- D69 migration is additive and must run before the new server builds and serves traffic. See [test report](test-report.md) for verification.
 
 ## Join steps (2026-11-26, D68)
 

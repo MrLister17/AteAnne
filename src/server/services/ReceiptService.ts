@@ -5,12 +5,16 @@ import type { Db, Tx } from "../db";
 import { NotFoundError } from "../http/HttpError";
 import { EventAggregate, MAX_LINES, MAX_RECEIPTS, MemberRecord } from "../aggregate/EventAggregate";
 import { RATE_RULES, RateLimiter } from "../security/RateLimiter";
-import { claimsSchema, confirmSplitSchema, fundingAckSchema, receiptSchema, updateReceiptSchema } from "../validation";
+import { claimsSchema, confirmSplitSchema, createEventSchema, fundingAckSchema, newQuickSplitSchema, quickSplitSchema, receiptSchema, updateReceiptSchema } from "../validation";
 import { BaseService, Caller, callerParts } from "./BaseService";
 import { addDays, manilaDay } from "@/domain/money/Currency";
 import { MAX_PURCHASE_AGE_DAYS, RateService } from "../fx/RateService";
+import { SecretGenerator } from "../security/Crypto";
+import type { EventService } from "./EventService";
 
 type ReceiptPayload = z.output<typeof receiptSchema>;
+type QuickSplitFields = Pick<z.output<typeof quickSplitSchema>, "label" | "amount" | "currency" | "purchasedOn">;
+const NEW_EVENT_SCOPE = "new-event";
 
 /**
  * Receipts and claims, both during "Add & claim" (Collecting; D49). Claims are
@@ -22,6 +26,8 @@ type ReceiptPayload = z.output<typeof receiptSchema>;
  * once the roster is closed and everyone is done.
  */
 export class ReceiptService extends BaseService {
+  private readonly secrets = new SecretGenerator();
+
   constructor(
     db: Db,
     private readonly limiter: RateLimiter,
@@ -72,6 +78,9 @@ export class ReceiptService extends BaseService {
   private validatePayload(agg: EventAggregate, data: ReceiptPayload) {
     const payer = agg.record.members.find((m) => m.id === data.payerMemberId && m.active);
     if (!payer) throw new ValidationError("bad_payer", "The actual payer must be someone on this event's roster");
+    if (data.participantMemberIds && (!data.equalSplit || data.participantMemberIds.some((id) => !agg.activeMembers().some((m) => m.id === id)))) {
+      throw new ValidationError("bad_participants", "Choose people on this event’s roster for an equal split");
+    }
     if (data.lines.length > MAX_LINES) throw new ValidationError("too_many_lines", `At most ${MAX_LINES} lines per receipt`);
     for (const adj of data.adjustments) {
       for (const i of adj.eligibleLineIndexes ?? []) {
@@ -88,23 +97,104 @@ export class ReceiptService extends BaseService {
     this.checkPurchaseDay(data.purchasedOn);
     await this.countSave(caller, eventId);
     await this.prefetchRate(eventId, data);
-    return this.inEvent(caller, eventId, async ({ tx, agg, me }) => {
-      this.assertCanEdit(agg, me);
-      if (agg.record.receipts.length >= MAX_RECEIPTS) throw new ConflictError("too_many_receipts", `At most ${MAX_RECEIPTS} receipts per event`);
-      this.validatePayload(agg, data);
-      const position = Math.max(-1, ...agg.record.receipts.map((r) => r.position)) + 1;
-      const currency = data.currency ?? agg.currency;
-      const purchasedOn = data.purchasedOn ?? manilaDay();
-      const receipt = await tx.receipt.create({
-        data: { eventId, authorMemberId: me.id, payerMemberId: data.payerMemberId, label: data.label, payableCentavos: data.payable, equalSplit: data.equalSplit, position, currency, purchasedOn: new Date(`${purchasedOn}T00:00:00Z`) },
-      });
-      await this.writeLinesAndAdjustments(tx, receipt.id, [], data);
-      await this.bumpFinancial(tx, eventId);
-      await this.audit(tx, eventId, me.id, "receipt.created", { receiptId: receipt.id, label: data.label, payable: data.payable.toString(), currency, purchasedOn, equalSplit: data.equalSplit });
-      await this.payerSavedOwnReceipt(tx, eventId, me, receipt.id, data.payerMemberId, 1, data.payable);
-      await this.advanceIfReady(tx, eventId);
-      return { receiptId: receipt.id };
+    return this.inEvent(caller, eventId, async ({ tx, agg, me }) => ({ receiptId: await this.writeNewReceipt(tx, agg, me, data) }));
+  }
+
+  async createQuick(actorId: string, eventId: string, input: z.input<typeof quickSplitSchema>) {
+    const { idempotencyKey, payerMemberId, participantMemberIds, ...fields } = quickSplitSchema.parse(input);
+    const data = this.quickReceipt(fields, payerMemberId, participantMemberIds);
+    const request = { actorId, scope: eventId, key: idempotencyKey };
+    const fingerprint = this.quickFingerprint(fields, { payerMemberId, participantMemberIds: [...participantMemberIds].sort() });
+    this.checkPurchaseDay(data.purchasedOn);
+    await this.countSave(actorId, eventId);
+    await this.prefetchRate(eventId, data);
+    return this.inEvent(actorId, eventId, async ({ tx, agg, me }) => {
+      const saved = await tx.quickSplitSave.findUnique({ where: { actorId_scope_key: request } });
+      if (saved) {
+        this.checkQuickReplay(saved.fingerprint, fingerprint);
+        if (!agg.record.receipts.some((r) => r.id === saved.receiptId)) throw new ConflictError("quick_split_removed", "This expense was removed, so start a new draft to save it again");
+        return { receiptId: saved.receiptId, replayed: true };
+      }
+      const receiptId = await this.writeNewReceipt(tx, agg, me, data, true);
+      await tx.quickSplitSave.create({ data: { ...request, eventId, receiptId, fingerprint } });
+      return { receiptId, replayed: false };
     });
+  }
+
+  async createQuickEvent(events: EventService, actorId: string, input: z.input<typeof newQuickSplitSchema>) {
+    const { idempotencyKey, title, displayName, guestNames, payerIndex, participantIndexes, ...fields } = newQuickSplitSchema.parse(input);
+    const eventData = createEventSchema.parse({ title, displayName, currency: fields.currency, intent: payerIndex === 0 ? "PAID_EXPENSE" : "WILL_PAY_ONLY" });
+    const request = { actorId, scope: NEW_EVENT_SCOPE, key: idempotencyKey };
+    const fingerprint = this.quickFingerprint(fields, { title, displayName, guestNames, payerIndex, participantIndexes: [...participantIndexes].sort((a, b) => a - b) });
+    this.checkPurchaseDay(fields.purchasedOn);
+    return this.db.$transaction(async (tx) => {
+      // The first write has no event row yet. Serialize new saves for this browser.
+      const actors = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Actor" WHERE "id" = ${actorId} FOR UPDATE`;
+      if (!actors.length) throw new NotFoundError("Browser session not found");
+      const saved = await tx.quickSplitSave.findUnique({ where: { actorId_scope_key: request } });
+      if (saved) {
+        this.checkQuickReplay(saved.fingerprint, fingerprint);
+        const agg = await this.repo.load(tx, saved.eventId);
+        const me = agg.memberForActor(actorId);
+        agg.assertOwner(me.id);
+        if (!agg.record.receipts.some((r) => r.id === saved.receiptId)) throw new ConflictError("quick_split_removed", "This expense was removed, so start a new draft to save it again");
+        return { eventId: saved.eventId, memberId: me.id, receiptId: saved.receiptId, joinCode: agg.record.cancelled ? null : events.revealCode(agg.record), recoveryKey: null, replayed: true };
+      }
+      const { credentials, memberIds } = await events.createInTransaction(tx, actorId, eventData, guestNames);
+      const { eventId } = credentials;
+      const agg = await this.repo.load(tx, eventId);
+      const data = this.quickReceipt(fields, memberIds[payerIndex], participantIndexes.map((i) => memberIds[i]));
+      const receiptId = await this.writeNewReceipt(tx, agg, agg.memberForActor(actorId), data, true);
+      await tx.quickSplitSave.create({ data: { ...request, eventId, receiptId, fingerprint } });
+      return { ...credentials, receiptId, replayed: false };
+    }, { timeout: 20_000, maxWait: 10_000 });
+  }
+
+  private quickReceipt(fields: QuickSplitFields, payerMemberId: string, participantMemberIds: string[]): ReceiptPayload {
+    return {
+      label: fields.label,
+      payerMemberId,
+      participantMemberIds,
+      equalSplit: true,
+      currency: fields.currency,
+      purchasedOn: fields.purchasedOn,
+      payable: fields.amount,
+      lines: [{ label: fields.label, quantity: 1, amount: fields.amount, mode: "SHARED" }],
+      adjustments: [],
+    };
+  }
+
+  private quickFingerprint(fields: QuickSplitFields, details: Record<string, unknown>): string {
+    return this.secrets.sha256(JSON.stringify({ ...fields, amount: fields.amount.toString(), ...details }));
+  }
+
+  private checkQuickReplay(saved: string, submitted: string) {
+    if (saved !== submitted) throw new ConflictError("idempotency_conflict", "This draft was already saved with different details, so open it or start a new draft");
+  }
+
+  private async writeNewReceipt(tx: Tx, agg: EventAggregate, me: MemberRecord, data: ReceiptPayload, confirmOwnShare = false): Promise<string> {
+    const eventId = agg.record.id;
+    this.assertCanEdit(agg, me);
+    if (agg.record.receipts.length >= MAX_RECEIPTS) throw new ConflictError("too_many_receipts", `At most ${MAX_RECEIPTS} receipts per event`);
+    this.validatePayload(agg, data);
+    const position = Math.max(-1, ...agg.record.receipts.map((r) => r.position)) + 1;
+    const currency = data.currency ?? agg.currency;
+    const purchasedOn = data.purchasedOn ?? manilaDay();
+    const receipt = await tx.receipt.create({
+      data: { eventId, authorMemberId: me.id, payerMemberId: data.payerMemberId, label: data.label, payableCentavos: data.payable, equalSplit: data.equalSplit, participantMemberIds: data.participantMemberIds ?? [], position, currency, purchasedOn: new Date(`${purchasedOn}T00:00:00Z`) },
+    });
+    const lineIds = await this.writeLinesAndAdjustments(tx, receipt.id, [], data);
+    await this.bumpFinancial(tx, eventId);
+    await this.audit(tx, eventId, me.id, "receipt.created", { receiptId: receipt.id, label: data.label, payable: data.payable.toString(), currency, purchasedOn, equalSplit: data.equalSplit, ...(data.participantMemberIds ? { participantMemberIds: data.participantMemberIds } : {}) });
+    await this.payerSavedOwnReceipt(tx, eventId, me, receipt.id, data.payerMemberId, 1, data.payable);
+    if (confirmOwnShare && data.participantMemberIds?.includes(me.id)) {
+      await tx.claim.createMany({ data: lineIds.map((lineId) => ({ lineId, memberId: me.id, units: 1, receiptVersion: 1 })) });
+      await tx.receiptAck.create({ data: { memberId: me.id, receiptId: receipt.id, kind: "FINISHED", receiptVersion: 1 } });
+      await tx.member.update({ where: { id: me.id }, data: { claimVersion: { increment: 1 } } });
+      await this.audit(tx, eventId, me.id, "claims.saved", { receiptId: receipt.id, status: "finish", lines: lineIds.length, equalSplitAccepted: true });
+    }
+    await this.advanceIfReady(tx, eventId);
+    return receipt.id;
   }
 
   async update(caller: Caller, receiptId: string, input: z.input<typeof updateReceiptSchema>): Promise<{ version: number }> {
@@ -120,13 +210,19 @@ export class ReceiptService extends BaseService {
       const isAuthor = receipt.authorMemberId === me.id;
       if (!isAuthor && !agg.isOwner(me.id)) throw new PermissionError("not_author", "Only the person who entered this receipt, or the organizer, can correct it");
       if (receipt.version !== data.expectedVersion) throw new ConflictError("stale_receipt", "Someone else changed this receipt, so reload it and re-apply your edit");
+      if (data.equalSplit && !data.participantMemberIds && receipt.participantMemberIds.length) data.participantMemberIds = receipt.participantMemberIds;
       this.validatePayload(agg, data);
       const currency = data.currency ?? receipt.currency;
       const purchasedOn = data.purchasedOn ?? agg.receiptDay(receipt);
       await tx.receipt.update({
         where: { id: receiptId },
-        data: { label: data.label, payerMemberId: data.payerMemberId, payableCentavos: data.payable, equalSplit: data.equalSplit, currency, purchasedOn: new Date(`${purchasedOn}T00:00:00Z`), version: { increment: 1 } },
+        data: { label: data.label, payerMemberId: data.payerMemberId, payableCentavos: data.payable, equalSplit: data.equalSplit, participantMemberIds: data.participantMemberIds ?? [], currency, purchasedOn: new Date(`${purchasedOn}T00:00:00Z`), version: { increment: 1 } },
       });
+      if (data.participantMemberIds) {
+        const excluded = { memberId: { notIn: data.participantMemberIds } };
+        await tx.claim.deleteMany({ where: { ...excluded, line: { receiptId } } });
+        await tx.receiptAck.deleteMany({ where: { ...excluded, receiptId } });
+      }
       await this.writeLinesAndAdjustments(tx, receiptId, receipt.lines.map((l) => l.id), data);
       await this.bumpFinancial(tx, eventId);
       await this.audit(tx, eventId, me.id, isAuthor ? "receipt.updated" : "receipt.organizer_correction", {
@@ -183,6 +279,7 @@ export class ReceiptService extends BaseService {
         },
       });
     }
+    return ids;
   }
 
   async remove(caller: Caller, receiptId: string): Promise<void> {
@@ -231,6 +328,7 @@ export class ReceiptService extends BaseService {
       agg.machine.assertIn("COLLECTING", "ALLOCATING");
       agg.assertNotCancelled();
       const receipt = agg.receipt(receiptId);
+      if (!agg.receiptParticipants(receipt).some((m) => m.id === me.id)) throw new PermissionError("not_receipt_participant", "You aren’t included in this split");
       if (receipt.version !== data.receiptVersion) throw new ConflictError("stale_receipt", "This receipt was corrected, so review the new version and claim again");
       if (me.claimVersion !== data.expectedClaimVersion) throw new ConflictError("stale_claims", "Your claims were changed from another tab or device, so reload to see them");
       if (data.acceptEqualSplit) {
@@ -301,7 +399,7 @@ export class ReceiptService extends BaseService {
 
       const members = agg.activeMembers();
       const objections = receipts.filter((r) =>
-        r.equalSplit && members.some((m) => agg.currentAck(r, m.id)?.kind === "NONE"),
+        r.equalSplit && agg.receiptParticipants(r).some((m) => agg.currentAck(r, m.id)?.kind === "NONE"),
       );
       if (objections.length) {
         throw new ConflictError("equal_split_disagreed", "Resolve the equal-split objections first", {
@@ -322,7 +420,7 @@ export class ReceiptService extends BaseService {
       const shares = [];
       const claimVersionBumps = new Set<string>();
       for (const receipt of receipts) {
-        const memberIds = members.filter((m) => !agg.currentAck(receipt, m.id)).map((m) => m.id);
+        const memberIds = agg.receiptParticipants(receipt).filter((m) => !agg.currentAck(receipt, m.id)).map((m) => m.id);
         if (!memberIds.length) continue;
         const receiptId = receipt.id;
         const receiptVersion = receipt.version;

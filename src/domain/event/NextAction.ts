@@ -26,6 +26,7 @@ export interface NextActionInput {
     payable: bigint;
     currency: string;
     equalSplit: boolean;
+    participantMemberIds?: string[] | null;
     fundingAcknowledged: boolean;
     reconciled: boolean;
     answers: { memberId: string; kind: "FINISHED" | "NONE" | null; stale: boolean }[];
@@ -170,8 +171,9 @@ export class NextActions {
     const out: Task[] = [];
     const claimsOpen = f.phase === "COLLECTING" || f.phase === "ALLOCATING";
     const answer = (r: NextActionInput["receipts"][number]) => r.answers.find((a) => a.memberId === memberId);
+    const includedReceipts = f.receipts.filter((r) => !r.participantMemberIds || r.participantMemberIds.includes(memberId));
     if (claimsOpen) {
-      for (const r of f.receipts) {
+      for (const r of includedReceipts) {
         const a = answer(r);
         if (a?.kind && a.stale) out.push({ kind: "recheck", receiptId: r.id, label: r.label });
       }
@@ -180,7 +182,7 @@ export class NextActions {
       if (r.payerId === memberId && !r.fundingAcknowledged && r.reconciled) out.push({ kind: "confirmPaid", receiptId: r.id, label: r.label, amount: r.payable, currency: r.currency });
     }
     if (claimsOpen) {
-      for (const r of f.receipts) {
+      for (const r of includedReceipts) {
         const a = answer(r);
         if (!a?.kind) out.push({ kind: "claim", receiptId: r.id, label: r.label });
       }
@@ -188,7 +190,7 @@ export class NextActions {
     for (const r of f.receipts) {
       // Whoever typed a receipt fixes its numbers; an equal split someone disagreed with is the organizer's call.
       if (!r.reconciled && r.authorId === memberId) out.push({ kind: "fixReceipt", receiptId: r.id, label: r.label, reason: "doesntAddUp" });
-      else if (r.reconciled && r.equalSplit && f.ownerId === memberId && r.answers.some((a) => a.kind === "NONE" && !a.stale && this.isActive(a.memberId))) {
+      else if (r.reconciled && r.equalSplit && f.ownerId === memberId && r.answers.some((a) => a.kind === "NONE" && !a.stale && this.isActive(a.memberId) && (!r.participantMemberIds || r.participantMemberIds.includes(a.memberId)))) {
         out.push({ kind: "fixReceipt", receiptId: r.id, label: r.label, reason: "disagreed" });
       }
     }

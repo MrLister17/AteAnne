@@ -47,6 +47,8 @@ export type TabId = "overview" | "receipts" | "claim" | "money" | "people";
 export interface FocusTarget {
   receiptId?: string;
   transferId?: string;
+  /** Home entry from the all-events screen. */
+  overviewEntry?: "attention" | "reminder";
   /** Open "How you get paid". */
   payDetails?: boolean;
   /** Home: scroll to the invite card. */

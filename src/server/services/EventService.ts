@@ -55,17 +55,26 @@ export class EventService extends BaseService {
 
   async create(actorId: string, input: z.input<typeof createEventSchema>): Promise<Credentials & { joinCode: string }> {
     const data = createEventSchema.parse(input);
+    const { credentials } = await this.db.$transaction((tx) => this.createInTransaction(tx, actorId, data));
+    return credentials;
+  }
+
+  /** Create the roster and first expense together when the caller supplies a transaction. */
+  async createInTransaction(tx: Tx, actorId: string, data: z.output<typeof createEventSchema>, guestNames: string[] = []) {
     const recovery = this.newRecoveryKey();
     const join = this.newJoinCode();
-    return this.db.$transaction(async (tx) => {
-      const event = await tx.event.create({ data: { title: data.title, note: data.note, currency: data.currency, nextMemberSeq: 2, ...join.data } });
-      const member = await tx.member.create({
-        data: { eventId: event.id, seq: 1, actorId, displayName: data.displayName, intent: data.intent, recoveryHash: recovery.hash, recoveryExpiresAt: recovery.expiresAt },
-      });
-      await tx.event.update({ where: { id: event.id }, data: { ownerMemberId: member.id } });
-      await this.audit(tx, event.id, member.id, "event.created", { title: data.title, currency: data.currency });
-      return { eventId: event.id, memberId: member.id, recoveryKey: recovery.key, joinCode: join.code };
+    const event = await tx.event.create({ data: { title: data.title, note: data.note, currency: data.currency, nextMemberSeq: guestNames.length + 2, ...join.data } });
+    const member = await tx.member.create({
+      data: { eventId: event.id, seq: 1, actorId, displayName: data.displayName, intent: data.intent, recoveryHash: recovery.hash, recoveryExpiresAt: recovery.expiresAt },
     });
+    await tx.event.update({ where: { id: event.id }, data: { ownerMemberId: member.id } });
+    await this.audit(tx, event.id, member.id, "event.created", { title: data.title, currency: data.currency });
+    const memberIds = [member.id];
+    for (const [index, name] of guestNames.entries()) {
+      const guest = await this.createGuest(tx, event.id, index + 2, { displayName: name, intent: "WILL_PAY_ONLY" }, member.id);
+      memberIds.push(guest.id);
+    }
+    return { memberIds, credentials: { eventId: event.id, memberId: member.id, recoveryKey: recovery.key, joinCode: join.code } };
   }
 
   /**
@@ -168,29 +177,21 @@ export class EventService extends BaseService {
       agg.assertNotCancelled();
       if (agg.record.rosterLockedAt) throw new ConflictError("roster_locked", "The roster is locked; no new guests can be added during corrections");
       if (agg.activeMembers().length >= MAX_MEMBERS) throw new ConflictError("event_full", `This event already has ${MAX_MEMBERS} people`);
-      // The recovery hash is required and unique; a random one nobody knows means "no key yet".
-      // A real key is only created when a manager hands the guest their own access.
-      const placeholder = this.newRecoveryKey();
-      const member = await tx.member.create({
-        data: {
-          eventId,
-          seq: agg.record.nextMemberSeq,
-          actorId: null,
-          managed: true,
-          displayName: data.displayName,
-          intent: data.intent,
-          // Managers usually add guests after the receipts are known; the payer
-          // confirmation still gates anything a guest paid for.
-          entryComplete: true,
-          recoveryHash: placeholder.hash,
-          recoveryExpiresAt: placeholder.expiresAt,
-        },
-      });
+      const member = await this.createGuest(tx, eventId, agg.record.nextMemberSeq, data, me.id);
       await tx.event.update({ where: { id: eventId }, data: { nextMemberSeq: { increment: 1 } } });
       await this.bumpFinancial(tx, eventId, true);
-      await this.audit(tx, eventId, me.id, "member.guest_added", { memberId: member.id, displayName: data.displayName });
       return { memberId: member.id };
     });
+  }
+
+  private async createGuest(tx: Tx, eventId: string, seq: number, data: z.output<typeof addGuestSchema>, organizerId: string) {
+    // An inaccessible recovery hash stands in until a manager gives the guest their own key.
+    const placeholder = this.newRecoveryKey();
+    const member = await tx.member.create({
+      data: { eventId, seq, managed: true, displayName: data.displayName, intent: data.intent, entryComplete: true, recoveryHash: placeholder.hash, recoveryExpiresAt: placeholder.expiresAt },
+    });
+    await this.audit(tx, eventId, organizerId, "member.guest_added", { memberId: member.id, displayName: data.displayName });
+    return member;
   }
 
   /** Organizer appoints or removes an admin (someone who can manage guests). */

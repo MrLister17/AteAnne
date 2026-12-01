@@ -6,13 +6,13 @@ import { useEvent } from "./EventContext";
 import { reminderMessage, remindersFor } from "./reminders";
 
 /**
- * "Copy reminder" button for the Home tab's next-step card, plus its sheet.
+ * "Copy reminder" button and its preview sheet.
  * Copy only: the person chooses where to paste it; no Messenger account is connected.
  */
-export function ReminderButton() {
+export function ReminderButton({ initialOpen = false, primary = false }: { initialOpen?: boolean; primary?: boolean }) {
   const { view, reload } = useEvent();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [memberId, setMemberId] = useState("");
   const reminders = remindersFor(view);
   if (!reminders.length) return null;
@@ -21,14 +21,14 @@ export function ReminderButton() {
   const text = reminderMessage(view, selected, eventUrl);
   return (
     <>
-      <Button full variant="secondary" icon="copy" onClick={async () => {
-        try {
-          await reload();
-          setMemberId("");
-          setOpen(true);
-        } catch {
+      <Button full variant={primary ? "primary" : "secondary"} icon="copy" onClick={async () => {
+        const refreshed = await reload();
+        if (!refreshed) {
           toast("Couldn’t refresh, so try again before copying a reminder", "error");
+          return;
         }
+        setMemberId("");
+        setOpen(true);
       }}>Copy reminder</Button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Copy reminder for Messenger">
         <div className="space-y-4">

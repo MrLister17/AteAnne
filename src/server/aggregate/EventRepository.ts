@@ -2,6 +2,7 @@ import type { Tx } from "../db";
 import { NotFoundError } from "../http/HttpError";
 import { EventAggregate, type EventRecord } from "./EventAggregate";
 import { RateService, receiptDay } from "../fx/RateService";
+import type { Prisma } from "@/generated/prisma/client";
 
 /** Everything needed to evaluate one event; scoped strictly by event ID. */
 export const EVENT_INCLUDE = {
@@ -33,6 +34,8 @@ export const EVENT_INCLUDE = {
   },
 } as const;
 
+type LoadedEvent = Prisma.EventGetPayload<{ include: typeof EVENT_INCLUDE }>;
+
 export class EventRepository {
   /** Lock the event row for the rest of the transaction (serialises all money writes). */
   async lock(tx: Tx, eventId: string): Promise<void> {
@@ -43,16 +46,37 @@ export class EventRepository {
   async load(tx: Tx, eventId: string): Promise<EventAggregate> {
     const loaded = await tx.event.findUnique({ where: { id: eventId }, include: EVENT_INCLUDE });
     if (!loaded) throw new NotFoundError("Event not found");
-    const ids = loaded.cashReports.map((c) => c.id);
-    const [reversals, disputes] = ids.length
-      ? await Promise.all([tx.cashReversal.findMany({ where: { reportId: { in: ids } } }), tx.cashDispute.findMany({ where: { reportId: { in: ids } } })])
-      : [[], []];
-    const event: EventRecord = {
-      ...loaded,
-      cashReports: loaded.cashReports.map((c) => ({ ...c, reversal: reversals.find((r) => r.reportId === c.id) ?? null, dispute: disputes.find((d) => d.reportId === c.id) ?? null })),
-    };
-    // Only events with receipts in another currency need rates; the read stays on this transaction.
-    const days = event.receipts.filter((r) => r.currency !== event.currency).map(receiptDay);
-    return new EventAggregate(event, days.length ? await RateService.load(tx, days) : new Map());
+    const [event] = await this.hydrate(tx, [loaded]);
+    return event;
+  }
+
+  /** Only live events where this browser's own actor is an active member. */
+  async loadForHome(tx: Tx, actorId: string, cutoff: Date): Promise<EventAggregate[]> {
+    const loaded = await tx.event.findMany({
+      where: { members: { some: { actorId, active: true } }, createdAt: { gt: cutoff }, cancelled: false, phase: { not: "DONE" } },
+      orderBy: { updatedAt: "desc" },
+      include: EVENT_INCLUDE,
+    });
+    return this.hydrate(tx, loaded);
+  }
+
+  private async hydrate(tx: Tx, events: LoadedEvent[]) {
+    const cashIds = events.flatMap((event) => event.cashReports.map((c) => c.id));
+    // Only receipts in another currency need cached rates, and all reads stay on the supplied transaction.
+    const rateDays = [...new Set(events.flatMap((event) => event.receipts.filter((r) => r.currency !== event.currency).map(receiptDay)))];
+    const [reversals, disputes, rates] = await Promise.all([
+      cashIds.length ? tx.cashReversal.findMany({ where: { reportId: { in: cashIds } } }) : [],
+      cashIds.length ? tx.cashDispute.findMany({ where: { reportId: { in: cashIds } } }) : [],
+      rateDays.length ? RateService.load(tx, rateDays) : new Map(),
+    ]);
+    const reversalByReport = new Map(reversals.map((r) => [r.reportId, r]));
+    const disputeByReport = new Map(disputes.map((d) => [d.reportId, d]));
+    return events.map((loaded) => {
+      const event: EventRecord = {
+        ...loaded,
+        cashReports: loaded.cashReports.map((c) => ({ ...c, reversal: reversalByReport.get(c.id) ?? null, dispute: disputeByReport.get(c.id) ?? null })),
+      };
+      return new EventAggregate(event, rates);
+    });
   }
 }

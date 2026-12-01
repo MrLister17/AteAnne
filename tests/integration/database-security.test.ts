@@ -31,8 +31,17 @@ describe("database lockdown", () => {
       expect(tables.map((t) => t.relname), role).toEqual([]);
       const sequences = await db.$queryRaw<{ relname: string }[]>`
         SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = current_schema() AND c.relkind = 'S' AND has_sequence_privilege(${role}, c.oid, 'USAGE')`;
+        WHERE n.nspname = current_schema()
+          AND CASE WHEN c.relkind = 'S' THEN has_sequence_privilege(${role}, c.oid, 'USAGE') ELSE false END`;
       expect(sequences.map((t) => t.relname), role).toEqual([]);
     }
+  });
+
+  it("keeps Quick split retry records private even when hosted API roles exist", async () => {
+    const roles = await db.$queryRaw<{ rolname: string; can_access: boolean }[]>`
+      SELECT rolname,
+        has_table_privilege(rolname, '"QuickSplitSave"', 'SELECT, INSERT, UPDATE, DELETE') AS can_access
+      FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role')`;
+    expect(roles.filter((role) => role.can_access).map((role) => role.rolname)).toEqual([]);
   });
 });

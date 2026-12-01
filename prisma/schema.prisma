@@ -79,6 +79,7 @@ model Actor {
   createdAt DateTime  @default(now())
   sessions  Session[]
   members   Member[]
+  quickSplits QuickSplitSave[]
 }
 
 /// Opaque session credential (only its SHA-256 hash is stored).
@@ -128,6 +129,22 @@ model Event {
   audit        AuditEvent[]
   cashReports  CashReport[]
   cashDisputes CashDispute[]
+  quickSplits  QuickSplitSave[]
+}
+
+/// Idempotency record retained for the event lifetime, including after a receipt is removed.
+model QuickSplitSave {
+  actorId     String
+  actor       Actor  @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  scope       String @db.VarChar(40)
+  key         String @db.VarChar(64)
+  fingerprint String @db.Char(64)
+  eventId     String
+  event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  receiptId   String
+
+  @@id([actorId, scope, key])
+  @@index([eventId])
 }
 
 /// Stable financial identity of a person inside one event. Never recreated by recovery.
@@ -196,8 +213,10 @@ model Receipt {
   /// The day it was bought (Asia/Manila calendar); null = the day it was entered.
   /// Its exchange rate is that day's ECB rate (D61).
   purchasedOn      DateTime? @db.Date
-  /// Everyone on the locked roster explicitly accepts the whole receipt equally.
+  /// Everyone included explicitly accepts the whole receipt equally.
   equalSplit       Boolean   @default(false)
+  /// Empty keeps the existing all-roster behavior for an equal receipt.
+  participantMemberIds String[] @default([])
   /// Bumped on every edit; claims/acks from older versions become stale drafts.
   version          Int       @default(1)
   position         Int

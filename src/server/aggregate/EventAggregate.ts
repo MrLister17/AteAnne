@@ -167,6 +167,11 @@ export class EventAggregate {
 
   // ---- receipts ----------------------------------------------------------
 
+  /** Item receipts and legacy equal splits still need an answer from the whole active roster. */
+  receiptParticipants(r: ReceiptRecord): MemberRecord[] {
+    return this.activeMembers().filter((m) => !r.participantMemberIds.length || r.participantMemberIds.includes(m.id));
+  }
+
   /** Domain input for a receipt, counting only claims for its current version. */
   receiptInput(r: ReceiptRecord): ReceiptInput {
     return {
@@ -175,7 +180,7 @@ export class EventAggregate {
       payerId: r.payerMemberId,
       payable: r.payableCentavos,
       ...(r.currency !== this.currency ? { conversion: { currency: r.currency, day: this.receiptDay(r), rate: this.receiptRate(r) } } : {}),
-      ...(r.equalSplit ? { equalSplit: { memberIds: this.activeMembers().map((m) => m.id) } } : {}),
+      ...(r.equalSplit ? { equalSplit: { memberIds: this.receiptParticipants(r).map((m) => m.id) } } : {}),
       lines: r.lines.map((l) => ({
         id: l.id,
         position: l.position,
@@ -215,6 +220,7 @@ export class EventAggregate {
       (r) =>
         r.authorMemberId === memberId ||
         r.payerMemberId === memberId ||
+        r.participantMemberIds.includes(memberId) ||
         r.fundingAcks.some((f) => f.memberId === memberId) ||
         r.lines.some((l) => l.claims.some((c) => c.memberId === memberId)),
     ) || this.record.snapshots.length > 0
@@ -248,9 +254,8 @@ export class EventAggregate {
   }
 
   hasPendingSplitConfirmations(): boolean {
-    const members = this.activeMembers();
-    return members.some((m) => !m.entryComplete) || this.record.receipts.some((r) =>
-      !this.fundingAcknowledged(r) || members.some((m) => !this.currentAck(r, m.id)),
+    return this.activeMembers().some((m) => !m.entryComplete) || this.record.receipts.some((r) =>
+      !this.fundingAcknowledged(r) || this.receiptParticipants(r).some((m) => !this.currentAck(r, m.id)),
     );
   }
 
@@ -258,7 +263,7 @@ export class EventAggregate {
   reviewGate({ requireRates = true } = {}): Gate {
     const blockers: string[] = [];
     for (const r of this.record.receipts) {
-      for (const m of this.activeMembers()) {
+      for (const m of this.receiptParticipants(r)) {
         if (!this.currentAck(r, m.id)) blockers.push(`${m.displayName} hasn’t claimed from “${r.label}” yet`);
       }
       const stale = r.lines.flatMap((l) => l.claims).filter((c) => c.receiptVersion !== r.version);

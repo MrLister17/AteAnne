@@ -9,6 +9,7 @@ import { ReceiptEditor } from "./ReceiptEditor";
 import { ReceiptView, useAction, useEvent, useInlineAction } from "./EventContext";
 import { useReceiptScanner } from "./useReceiptScanner";
 import { ScanOffNote, ScanPanel } from "./ScanPanel";
+import { includedInReceipt } from "./todo";
 import type { ScannedDraft } from "@/server/services/ReceiptScanService";
 
 export function ReceiptsTab() {
@@ -92,7 +93,7 @@ export function ReceiptsTab() {
                   {!r.reconciliation.reconciled && <Badge tone="pay">Doesn’t add up</Badge>}
                   {r.fundingAcknowledged ? <Badge tone="receive">✓ Paid the store</Badge> : <Badge tone="warn">Payer to confirm</Badge>}
                   {r.rateMissing && <Badge tone="warn">Awaiting exchange rate</Badge>}
-                  {r.equalSplit && <Badge tone="violet">Everyone splits equally</Badge>}
+                  {r.equalSplit && <Badge tone="violet">{r.participantMemberIds ? (r.participantMemberIds.length === 1 ? "One person’s share" : "Selected people split equally") : "Everyone splits equally"}</Badge>}
                 </div>
               </div>
               <div className="shrink-0 text-right">
@@ -149,7 +150,13 @@ function ReceiptDetail({ receipt: r, onClose, onEdit }: { receipt: ReceiptView; 
       }
     >
       <div className="space-y-4">
-        {r.equalSplit && <Notice tone="info" title="Split equally among everyone">All items, discounts and charges are included, and each person confirms their own share (shares can differ by {php(1n)})</Notice>}
+        {r.equalSplit && (
+          <Notice tone="info" title={r.participantMemberIds ? "Included in this split" : "Split equally among everyone"}>
+            {r.participantMemberIds
+              ? r.participantMemberIds.map(name).join(", ")
+              : <>All items, discounts and charges are included, and each person confirms their own share (shares can differ by {php(1n)})</>}
+          </Notice>
+        )}
         <div className="flex items-center justify-between">
           <p className="text-muted">
             Paid by <b className="text-ink">{name(r.payerId)}</b> · {shortDay(r.purchasedOn)}
@@ -257,7 +264,7 @@ function ReceiptDetail({ receipt: r, onClose, onEdit }: { receipt: ReceiptView; 
 
 function ClaimProgress({ r }: { r: ReceiptView }) {
   const { view, name } = useEvent();
-  const acks = r.acks.filter((a) => view.members.find((m) => m.id === a.memberId)?.active);
+  const acks = r.acks.filter((a) => includedInReceipt(r, a.memberId) && view.members.find((m) => m.id === a.memberId)?.active);
   const answered = acks.filter((a) => a.kind && !a.stale).length;
   return (
     <Disclosure summary={`Claims answered (${answered}/${acks.length})`} icon="users">

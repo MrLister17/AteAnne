@@ -4,7 +4,8 @@ import { JoinCodeCodec } from "../security/Crypto";
 import type { EventService } from "../services/EventService";
 import { RetentionPolicy } from "@/domain/event/RetentionPolicy";
 import { SettlementPlanner } from "@/domain/settlement/SettlementPlanner";
-import { NextActions, toWire, type NextActionInput } from "@/domain/event/NextAction";
+import { toWire } from "@/domain/event/NextAction";
+import { eventActionGates, eventActions } from "./EventActions";
 import { RateService } from "../fx/RateService";
 
 /** Payment sent in another currency, as stored on a report. */
@@ -38,7 +39,7 @@ export class EventViewBuilder {
   async build(agg: EventAggregate, me: MemberRecord, by: MemberRecord = me) {
     const view = await this.base(agg, me, by);
     // One source of "what's next" for every screen (D53). Built from this same view, so it can never disagree with it.
-    const next = new NextActions(this.nextInput(view, agg.record.ownerMemberId));
+    const next = eventActions(agg, Object.keys(view.instructions), view.gates);
     return {
       ...view,
       /** The one thing to show the viewer first. */
@@ -147,6 +148,7 @@ export class EventViewBuilder {
           settlePayable: rate ? s(rate.convert(r.payableCentavos)) : foreign ? null : s(r.payableCentavos),
           payable: s(r.payableCentavos),
           equalSplit: r.equalSplit,
+          participantMemberIds: r.participantMemberIds.length ? r.participantMemberIds : null,
           version: r.version,
           imageAssetId: r.imageAssetId,
           canEdit: e.phase === "COLLECTING" && !e.cancelled && (r.authorMemberId === me.id || isOwner),
@@ -193,9 +195,7 @@ export class EventViewBuilder {
       }),
       gates: {
         /** Add & claim → Pay. Freezes by itself unless a corrected bill is waiting for the organizer (autoFreeze false). */
-        freeze: e.phase === "COLLECTING" || e.phase === "ALLOCATING" || e.phase === "REVIEWING" ? agg.freezeGate() : null,
-        autoFreeze: e.snapshots.length === 0,
-        done: e.phase === "SETTLING" ? agg.doneGate() : null,
+        ...eventActionGates(agg),
         correcting: e.phase === "SETTLING" ? agg.correctionGate() : null,
       },
       calculation: calc.ok
@@ -339,49 +339,6 @@ export class EventViewBuilder {
         cashReceived: s(cashReceived.get(m.id) ?? 0n),
       };
     });
-  }
-
-  private nextInput(view: Awaited<ReturnType<EventViewBuilder["base"]>>, ownerId: string | null): NextActionInput {
-    return {
-      phase: view.event.phase,
-      cancelled: view.event.cancelled,
-      rosterLocked: Boolean(view.event.rosterLockedAt),
-      autoFreeze: view.gates.autoFreeze,
-      freezeReady: Boolean(view.gates.freeze?.ready),
-      doneReady: Boolean(view.gates.done?.ready),
-      ownerId,
-      members: view.members.map((m) => ({ id: m.id, active: m.active, entryComplete: m.entryComplete })),
-      receipts: view.receipts.map((r) => ({
-        id: r.id,
-        label: r.label,
-        authorId: r.authorId,
-        payerId: r.payerId,
-        payable: BigInt(r.payable),
-        currency: r.currency,
-        equalSplit: r.equalSplit,
-        fundingAcknowledged: r.fundingAcknowledged,
-        reconciled: r.reconciliation.reconciled,
-        answers: r.acks.map((a) => ({ memberId: a.memberId, kind: a.kind, stale: a.stale })),
-      })),
-      transfers: (view.settlement?.edges ?? []).map((e) => ({
-        id: e.id,
-        from: e.from,
-        to: e.to,
-        amount: BigInt(e.amount),
-        verified: BigInt(e.verified),
-        pending: BigInt(e.pending),
-        capacity: BigInt(e.capacity),
-        settled: e.settled,
-        disputed: e.disputed,
-        dispute: e.dispute ? { status: e.dispute.status, senderChoice: e.dispute.senderChoice, recipientChoice: e.dispute.recipientChoice } : null,
-        pendingReports: e.reports.filter((r) => r.status === "REPORTED").map((r) => ({ id: r.id, amount: BigInt(r.amount), version: r.version, paid: r.paid ? { currency: r.paid.currency, amount: BigInt(r.paid.amount) } : null })),
-      })),
-      cash: view.cash.reports
-        .filter((c) => c.status === "REPORTED" || (c.dispute && c.dispute.status !== "RESOLVED"))
-        .map((c) => ({ id: c.id, from: c.from, to: c.to, amount: BigInt(c.amount), paid: c.paid ? { currency: c.paid.currency, amount: BigInt(c.paid.amount) } : null, status: c.status, version: c.version, dispute: c.dispute })),
-      withPaymentDetails: Object.keys(view.instructions),
-      freezeBlockers: view.gates.freeze?.blockers ?? [],
-    };
   }
 
   private settlementView(agg: EventAggregate, snap: SnapshotRecord, me: MemberRecord) {

@@ -1,5 +1,26 @@
 # Test report
 
+## Quick split, balance and payments (2026-12-01 Manila)
+
+D69 was verified with Node 22.23.5, PostgreSQL 16, and synthetic events on isolated databases. The browser profiles use Chromium with iPhone 15 and 360px mobile viewports.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:reference` | Passed |
+| `npm run lint` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 266 passed |
+| `npm run test:integration` | 94 passed |
+| `npm run build` | Passed |
+| `npm run test:e2e` | 89 scenarios verified across the full suite and the install retest |
+| Prisma migration and schema comparison | All migrations applied and no schema difference detected |
+
+The browser suite verified 87 scenarios in its full run. Two simulated dismissal cases were rerun after the test waited for the destination screen and isolated the synthetic install event. All 8 install checks passed in that retest. The Quick split story passed in both profiles from local preview through recovery, retry, settlement and recipient confirmation.
+
+The automated cold first save took 6.49 seconds on the iPhone profile and 1.10 seconds at 360px. Existing-event saves with two selected people took 0.67 seconds and 0.52 seconds on the same profiles. These timings describe scripted interactions. The under-10-second repeat-use target is a separate usability check with three known participants. The recovery handoff was checked with separate browser contexts simulating installed mode.
+
+The integration database simulated hosted API role grants. Row-level security is enabled for quick-split retry records, and the migration revoked access for the three API roles. The tests cover concurrent retries, late arrivals, exact shares, pending payment handling, and access across browser sessions.
+
 ## Join with a code, one question at a time (2026-11-26 Manila)
 
 Branch `claude/nice-einstein-jqrcjj` (D68). Same Linux container after a session restart (PostgreSQL 16 started again, isolated `ateanne_test`), Node 22.23.5, pre-installed Chromium, synthetic data, the fake receipt reader and fake exchange rates.

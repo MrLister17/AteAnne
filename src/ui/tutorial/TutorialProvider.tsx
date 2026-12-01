@@ -24,6 +24,11 @@ function writeFlag(value: "asked" | "done") {
   }
 }
 
+/** Completing Quick split gives first-time visitors the walkthrough through use. */
+export function dismissTutorialPrompt() {
+  if (!readFlag()) writeFlag("asked");
+}
+
 const TutorialCtx = createContext<{ open: () => void }>({ open: () => undefined });
 export const useTutorial = () => useContext(TutorialCtx);
 
@@ -36,11 +41,12 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState(false);
 
+  const showWelcome = pathname === "/new" || pathname === "/join" || pathname === "/recover";
+
   useEffect(() => {
-    if (pathname === "/offline") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only flag read after hydration
-    if (!readFlag()) setAsking(true);
-  }, [pathname]);
+    setAsking(showWelcome && !readFlag());
+  }, [pathname, showWelcome]);
 
   const openTutorial = useCallback(() => {
     setAsking(false);
@@ -50,7 +56,7 @@ export function TutorialProvider({ children }: { children: React.ReactNode }) {
   return (
     <TutorialCtx.Provider value={{ open: openTutorial }}>
       {children}
-      {asking && (
+      {showWelcome && asking && (
         <WelcomeAsk
           onYes={() => {
             writeFlag("asked");

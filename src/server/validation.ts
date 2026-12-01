@@ -88,9 +88,13 @@ const adjustmentSchema = z.object({
   eligibleLineIndexes: z.array(z.number().int().min(0).max(49)).max(50).nullable(),
 });
 
+const participantMemberIds = z.array(id).min(1).max(20)
+  .refine((ids) => new Set(ids).size === ids.length, "Choose each person only once");
+
 export const receiptSchema = z.object({
   label: plain(80, 1),
   equalSplit: z.boolean().default(false),
+  participantMemberIds: participantMemberIds.optional(),
   payerMemberId: id,
   /** The receipt's printed currency (default: the event's settle-up currency on create, unchanged on edit). */
   currency: currencyCode.optional(),
@@ -100,6 +104,36 @@ export const receiptSchema = z.object({
   payable: centavos,
   lines: z.array(lineSchema).min(1).max(50),
   adjustments: z.array(adjustmentSchema).max(20).default([]),
+});
+
+const quickSplitFields = {
+  label: plain(80, 1),
+  amount: positiveCentavos,
+  currency: currencyCode,
+  purchasedOn: calendarDay,
+  idempotencyKey,
+};
+
+export const quickSplitSchema = z.object({
+  ...quickSplitFields,
+  payerMemberId: id,
+  participantMemberIds,
+});
+
+export const newQuickSplitSchema = z.object({
+  ...quickSplitFields,
+  title: plain(80, 1),
+  displayName,
+  guestNames: z.array(displayName).max(19),
+  payerIndex: z.number().int().min(0).max(19),
+  participantIndexes: z.array(z.number().int().min(0).max(19)).min(1).max(20),
+}).superRefine(({ displayName, guestNames, payerIndex, participantIndexes }, ctx) => {
+  const names = [displayName, ...guestNames].map((name) => name.normalize("NFKC").toLowerCase());
+  if (new Set(names).size !== names.length) ctx.addIssue({ code: "custom", path: ["guestNames"], message: "Give each person a distinct name" });
+  if (payerIndex >= names.length) ctx.addIssue({ code: "custom", path: ["payerIndex"], message: "Choose a payer in this event" });
+  if (new Set(participantIndexes).size !== participantIndexes.length || participantIndexes.some((index) => index >= names.length)) {
+    ctx.addIssue({ code: "custom", path: ["participantIndexes"], message: "Choose each included person from this event once" });
+  }
 });
 
 export const updateReceiptSchema = receiptSchema.extend({ expectedVersion: z.number().int().positive() });

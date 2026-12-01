@@ -1,5 +1,5 @@
 import { money } from "../format";
-import type { TabId, View } from "./EventContext";
+import type { FocusTarget, TabId, View } from "./EventContext";
 
 /** What the server says to show first (D53). */
 export type NextView = View["next"];
@@ -13,29 +13,29 @@ export function isTask(next: NextView): next is TaskView {
   return TASK_KINDS.has(next.kind);
 }
 
-/** Which tab a task lives on. Home-level tasks (done adding, Everyone's here, freeze) return "overview". */
-export function tabForTask(task: TaskView): TabId {
+/** Where to review a task that has a dedicated screen. */
+export function taskDestination(task: TaskView): { tab: TabId; focus: FocusTarget } | null {
   switch (task.kind) {
     case "recheck":
     case "claim":
-      return "claim";
+      return { tab: "claim", focus: { receiptId: task.receiptId } };
     case "confirmPaid":
     case "fixReceipt":
-      return "receipts";
+      return { tab: "receipts", focus: { receiptId: task.receiptId } };
     case "sortOut":
     case "confirmReceived":
-    case "shareDetails":
     case "pay":
-      return "money";
+      return { tab: "money", focus: { transferId: task.transferId } };
+    case "shareDetails":
+      return { tab: "money", focus: { payDetails: true } };
     default:
-      // Cash tasks (D64) are answered right in the Next card, on Home.
-      return "overview";
+      return null;
   }
 }
 
 /** The tab that gets the one attention dot: wherever your next step is. */
 export function tabForNext(next: NextView): TabId | null {
-  return isTask(next) ? tabForTask(next) : null;
+  return isTask(next) ? (taskDestination(next)?.tab ?? "overview") : null;
 }
 
 /** "Ana", "Ana and Juan", "Ana, Juan and 3 more". */
@@ -48,7 +48,7 @@ export function namesList(ids: string[], name: (id: string) => string): string {
 
 /**
  * One short line per task, worded so it reads right for you or for someone
- * else ("Claim from Lunch"). Used in "Everything left", "See what's left" and
+ * else ("Claim from Lunch"). Used in "Needs your attention", "See what's left" and
  * the guest list.
  */
 export function taskLine(task: TaskView, name: (id: string) => string, ccy = "PHP"): string {

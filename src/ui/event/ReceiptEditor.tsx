@@ -27,7 +27,7 @@ const KIND_LABEL = { DISCOUNT: "Discount", SERVICE: "Service charge", CHARGE: "O
  * `payableAuto`: the total paid follows items − discounts + charges until the person types the printed total.
  * `currency`/`purchasedOn`: what the receipt is printed in and the day it was bought (D58/D61). Amounts are typed in that currency.
  */
-type Draft = { label: string; payerMemberId: string; equalSplit: boolean; currency: string; purchasedOn: string; payable: string; payableAuto: boolean; lines: LineDraft[]; adjustments: AdjDraft[] };
+type Draft = { label: string; payerMemberId: string; equalSplit: boolean; participantMemberIds?: string[]; currency: string; purchasedOn: string; payable: string; payableAuto: boolean; lines: LineDraft[]; adjustments: AdjDraft[] };
 
 /** Typed text → minor units of `ccy`, or null when blank or invalid. */
 const cv = (s: string, ccy: string): bigint | null => {
@@ -129,6 +129,7 @@ function fromReceipt(r: ReceiptView | null, myId: string, newCurrency: string): 
     label: r.label,
     payerMemberId: r.payerId,
     equalSplit: r.equalSplit,
+    participantMemberIds: r.participantMemberIds ?? undefined,
     currency: r.currency,
     purchasedOn: r.purchasedOn,
     payable: asInput(r.payable),
@@ -207,6 +208,7 @@ export function ReceiptEditor({
       !d.label.trim() && "the store name",
       d.lines.some((l) => !l.label.trim()) && "every item’s name",
       (calc.bad || calc.payable === null) && "every amount",
+      d.equalSplit && d.participantMemberIds?.length === 0 && "who’s included",
     ].filter(Boolean) as string[];
     if (missing.length) {
       toast(`Not saved yet: fill in ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}`, "error");
@@ -223,6 +225,7 @@ export function ReceiptEditor({
       label: d.label,
       payerMemberId: d.payerMemberId,
       equalSplit: d.equalSplit,
+      ...(d.equalSplit && d.participantMemberIds ? { participantMemberIds: d.participantMemberIds } : {}),
       currency: ccy,
       purchasedOn: d.purchasedOn,
       payable: calc.payable.toString(),
@@ -350,9 +353,26 @@ export function ReceiptEditor({
         <div className="card space-y-2 p-4">
           <label className="flex min-h-11 cursor-pointer items-start gap-3">
             <input type="checkbox" className="mt-1 size-5 shrink-0 accent-violet" checked={d.equalSplit} onChange={(e) => setD({ ...d, equalSplit: e.target.checked })} />
-            <span className="font-semibold">Split this receipt equally among everyone</span>
+            <span className="font-semibold">{d.participantMemberIds ? "Split this receipt equally among selected people" : "Split this receipt equally among everyone"}</span>
           </label>
           {d.equalSplit && <p className="text-[14px] text-muted">Split the total evenly, with no need to claim items</p>}
+          {d.equalSplit && d.participantMemberIds && (
+            <fieldset className="space-y-1" aria-invalid={tried && d.participantMemberIds.length === 0 ? true : undefined}>
+              <legend className="text-[14px] font-semibold">Who’s included?</legend>
+              {view.members.filter((m) => m.active).map((m) => (
+                <label key={m.id} className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" className="size-5 accent-violet" checked={d.participantMemberIds?.includes(m.id)} onChange={(e) => {
+                    const checked = e.target.checked;
+                    setD((prev) => {
+                      const ids = prev.participantMemberIds ?? [];
+                      return { ...prev, participantMemberIds: checked ? [...ids, m.id] : ids.filter((id) => id !== m.id) };
+                    });
+                  }} />
+                  {m.displayName}{m.isMe ? " (me)" : ""}
+                </label>
+              ))}
+            </fieldset>
+          )}
         </div>
 
         <div>

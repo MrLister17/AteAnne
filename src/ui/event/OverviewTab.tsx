@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { Phase } from "@/domain/event/PhaseMachine";
 import { api } from "../api";
 import { ShareJoin } from "../components/CredentialReveal";
@@ -11,8 +12,8 @@ import { CurrencySwitch } from "./CurrencySwitch";
 import { CashPayments, creditLabel } from "./CashPayments";
 import { everyoneAnswered } from "./todo";
 import { ReminderButton } from "./ReminderPanel";
-import { NextCard } from "./NextCard";
-import { myTaskLine, taskLine } from "./next";
+import { AttentionQueue, NextCard } from "./NextCard";
+import { taskLine } from "./next";
 
 /**
  * The event's Home tab, in reading order (D48, D49):
@@ -24,7 +25,7 @@ import { myTaskLine, taskLine } from "./next";
  * behind plainly worded rows, never removed.
  */
 export function OverviewTab() {
-  const { view, me, event, shown, moneyAbs, viewRate } = useEvent();
+  const { view, me, event, shown, moneyAbs, viewRate, focus } = useEvent();
   const phase = event.phase;
   const myPos = view.settlement?.positions.find((p) => p.memberId === me.memberId);
   // An estimate only once everyone has answered; until then the first claimant would look like they owe everything.
@@ -32,18 +33,36 @@ export function OverviewTab() {
   const position = myPos ?? estimate;
   const deletesSoon = event.daysUntilDeletion <= 7;
   const rosterOpen = phase === "COLLECTING" && !event.rosterLockedAt;
+  const attention = useRef<HTMLElement>(null);
+  const overviewEntry = focus?.overviewEntry;
+  const showReminder = overviewEntry === "reminder" && !view.actingFor;
+  const waitingForPayment = view.next.kind === "waiting" && Boolean(view.next.incoming) && !view.cash.paused;
+
+  useEffect(() => {
+    if (overviewEntry === "attention") attention.current?.focus();
+  }, [overviewEntry]);
 
   return (
     <div className="space-y-4">
+      <section ref={attention} tabIndex={-1} aria-label="Event balance and next steps" data-testid="event-attention" className="scroll-mt-28 space-y-3 rounded-2xl">
+        <NextCard
+          where="home"
+          balance={position && (
+            <BalanceBanner
+              net={position.remaining}
+              estimate={!myPos}
+              display={shown(position.remaining, { abs: true })}
+              exact={viewRate ? moneyAbs(position.remaining) : undefined}
+              {...creditLabel(view, me.memberId, (v) => moneyAbs(v))}
+            />
+          )}
+        />
+        <AttentionQueue defaultOpen={overviewEntry === "attention"} />
+        <ReminderButton initialOpen={showReminder} primary={waitingForPayment} />
+      </section>
+
       {position && (
         <>
-          <BalanceBanner
-            net={position.remaining}
-            estimate={!myPos}
-            display={shown(position.remaining, { abs: true })}
-            exact={viewRate ? moneyAbs(position.remaining) : undefined}
-            {...creditLabel(view, me.memberId, (v) => moneyAbs(v))}
-          />
           <CurrencySwitch />
           <Disclosure summary="Balance details" icon="wallet" className="px-1">
             <dl className="space-y-1 text-[14px]">
@@ -65,9 +84,12 @@ export function OverviewTab() {
 
       {deletesSoon && <DeletionNotice />}
 
-      <NextCard where="home" />
       {view.canConfirmSplit && <ConfirmSplit />}
-      <EverythingLeft />
+      {phase === "COLLECTING" && !event.cancelled && !view.actingFor && view.receipts.length < 25 && (
+        <Link href={`/quick-split?event=${encodeURIComponent(event.id)}`} className="btn btn-secondary w-full">
+          <Icon name="plus" size={20} /> Quick split
+        </Link>
+      )}
       {(phase === "COLLECTING" || phase === "ALLOCATING" || phase === "REVIEWING") && !event.cancelled && <CashPayments where="home" />}
       {phase === "COLLECTING" && me.entryComplete && !event.cancelled && <UndoDoneAdding />}
 
@@ -180,23 +202,6 @@ function DeletionNotice({ quiet = false }: { quiet?: boolean }) {
   );
 }
 
-/** Your other tasks, after the one in the Next card, folded away (D53). */
-function EverythingLeft() {
-  const { view, me, name, currency } = useEvent();
-  const mine = view.group.members.find((g) => g.memberId === me.memberId)?.tasks ?? [];
-  const rest = mine.slice(1);
-  if (!rest.length) return null;
-  return (
-    <Disclosure summary={`Everything left (${mine.length})`} className="px-1">
-      <ul className="list-disc space-y-1 pl-5 text-[15px]" data-testid="everything-left">
-        {mine.map((t, i) => (
-          <li key={i}>{myTaskLine(t, name, currency)}</li>
-        ))}
-      </ul>
-    </Disclosure>
-  );
-}
-
 /** Once you've said you're done adding receipts: a quiet way to take it back. */
 function UndoDoneAdding() {
   const { view, me, event } = useEvent();
@@ -248,7 +253,6 @@ function NextStep() {
         <Card className="space-y-3">
           <p className="text-[17px] font-semibold">{done.ready ? "Everyone’s paid" : "Payments in progress"}</p>
           <Blockers items={transferBlockers(done.blockers)} title="Still to confirm" limit={3} quiet />
-          {!(owner && view.next.kind === "waiting") && <ReminderButton />}
           <Disclosure summary="How payments close" icon="info" className="border-t border-line pt-1">
             <p className="text-[14px] text-muted">
               {done.ready
@@ -305,7 +309,6 @@ function NextStep() {
         {owner && byHand && !freeze.ready && (
           <p className="text-[14px] text-muted">{correcting ? "“Freeze the corrected bill” appears above once everyone is done" : "“Freeze the bill now” appears above once everyone is done"}</p>
         )}
-        {!(owner && view.next.kind === "waiting") && <ReminderButton />}
         {owner && event.phase !== "COLLECTING" && (
           <Disclosure summary="Need to fix a receipt? Reopen receipts" className="border-t border-line pt-1">
             <Button full variant="tonal" busy={busy} busyLabel="Reopening…" onClick={() => void move("COLLECTING", "Receipts reopened")}>

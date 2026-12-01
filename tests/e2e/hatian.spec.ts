@@ -241,8 +241,15 @@ test("complete hatian from create to Done on phones", async ({ browser }, testIn
   // Juan pays PHP 200 cash first (partial).
   await juan.page.reload();
   await tab(juan.page, "Pay");
-  await expect(juan.page.getByAltText("Payment QR shared by Mark")).toBeVisible();
+  const openQr = juan.page.getByRole("button", { name: "Pay by QR" });
+  await openQr.focus();
+  await openQr.click();
+  const qr = juan.page.getByRole("dialog", { name: "Pay Mark by QR" });
+  await expect(qr.getByAltText("Payment QR shared by Mark")).toBeVisible();
+  await expect(qr.getByTestId("qr-payment-amount")).toHaveText("PHP 495.00");
   await shot(juan.page, "08-pay");
+  await qr.getByRole("button", { name: "Close" }).click();
+  await expect(openQr).toBeFocused();
   await expect(juan.page.getByText("Pay Mark PHP 495.00")).toBeVisible();
   await juan.page.getByRole("button", { name: "I sent PHP 495.00" }).click();
   const rep = juan.page.getByRole("dialog", { name: "How much did you send?" });
@@ -272,7 +279,8 @@ test("complete hatian from create to Done on phones", async ({ browser }, testIn
   await expect(juan.page.getByText("Sent PHP 295.00 · Waiting for Mark")).toBeVisible();
   await paolo.page.reload();
   await tab(paolo.page, "Pay");
-  await paolo.page.getByRole("button", { name: "I sent PHP 211.00" }).click();
+  await paolo.page.getByRole("button", { name: "Pay by QR" }).click();
+  await paolo.page.getByRole("dialog", { name: "Pay Mark by QR" }).getByRole("button", { name: "I sent it" }).click();
   const mrep = paolo.page.getByRole("dialog", { name: "How much did you send?" });
   await expect(mrep.getByLabel("QR / e-wallet")).toBeChecked();
   await mrep.getByLabel("Reference (optional)").fill("ref ending 4821");

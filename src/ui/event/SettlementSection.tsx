@@ -3,14 +3,14 @@
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "../api";
 import { Icon } from "../components/Icon";
-import { ActionError, Badge, BalanceBanner, Button, Card, Disclosure, Field, MoneyInput, Notice, Progress, SectionTitle, Sheet } from "../components/ui";
+import { ActionError, Badge, BalanceBanner, Button, Card, CopyButton, Disclosure, Field, MoneyInput, Notice, Progress, SectionTitle, Sheet } from "../components/ui";
 import { money, timeAgo, toMinor, toMinorInput } from "../format";
 import { MAX_CLIENT_UPLOAD_BYTES, prepareImage, uploadName } from "../image";
 import { EdgeView, View, todayRate, useAction, useEvent, useInlineAction } from "./EventContext";
 import { creditLabel } from "./CashPayments";
 import { Decimal, ExchangeRate } from "@/domain/fx/ExchangeRate";
 import { ForeignPayment } from "@/domain/payments/ForeignPayment";
-import { currencyInfo, shortDay } from "@/domain/money/Currency";
+import { currencyInfo, formatMinorNumber, shortDay } from "@/domain/money/Currency";
 
 /**
  * Settlement: frozen edges, payment instructions (cash/QR), "reported sent"
@@ -127,11 +127,11 @@ function EdgeHeader({ edge, title }: { edge: EdgeView; title?: string }) {
 
 function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
   const { view, event, name, money: php, currency } = useEvent();
-  const [reporting, setReporting] = useState(false);
+  const [paymentScreen, setPaymentScreen] = useState<"qr" | "report" | null>(null);
   const instr = view.instructions[edge.to];
   const agreedReplacement = edge.dispute?.status === "AWAITING_REPLACEMENT" ? edge.dispute.rejectedReportId : null;
   // Paused while a cash payment awaits a decision: the plan may change under it (D64).
-  const canReport = !edge.settled && event.phase === "SETTLING" && (!edge.disputed || agreedReplacement) && edge.capacity !== "0" && !view.cash.paused;
+  const canReport = !edge.settled && event.phase === "SETTLING" && !event.cancelled && (!edge.disputed || Boolean(agreedReplacement)) && edge.capacity !== "0" && !view.cash.paused;
   const sentSome = edge.pending !== "0";
   // Pay in (D58): the receiver's accepted currencies with a rate today. A replacement re-records the same money in its original currency.
   const rejected = agreedReplacement ? edge.reports.find((r) => r.id === agreedReplacement) : undefined;
@@ -140,6 +140,8 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
   const payIn = chosen && options.includes(chosen) ? chosen : rejected?.paid ? rejected.paid.currency : currency;
   const rate = payIn === currency ? null : rejected?.paid ? paidRate(rejected.paid, currency) : todayRate(view, payIn, currency);
   const fullInPayCurrency = rate ? new ForeignPayment(rate).toSend(BigInt(edge.capacity)) : null;
+  const qr = instr?.qrAssetId ? { id: instr.qrAssetId, label: instr.qrLabel } : null;
+  const canPayByQr = canReport && !agreedReplacement && qr !== null && fullInPayCurrency !== 0n;
 
   return (
     <Card className={`space-y-3 scroll-mt-28 ${focused ? "border-violet ring-2 ring-violet-soft" : ""}`}>
@@ -155,14 +157,10 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
                   <Icon name="cash" size={18} className="mt-0.5 text-receive" /> Cash{instr.cashNote ? ` — ${instr.cashNote}` : ""}
                 </p>
               )}
-              {instr.qrAssetId && (
-                <div>
-                  <p className="flex items-center gap-2">
-                    <Icon name="qr" size={18} className="text-violet" /> QR{instr.qrLabel ? ` — ${instr.qrLabel}` : ""}
-                  </p>
-                  <img src={`/api/assets/${instr.qrAssetId}`} alt={`Payment QR shared by ${name(edge.to)}`} className="mt-2 w-full max-w-[260px] rounded-xl border border-line bg-white p-2" />
-                  <p className="mt-1 text-[12px] text-muted">Check the name in your e-wallet before sending</p>
-                </div>
+              {qr && (
+                <p className="flex items-start gap-2">
+                  <Icon name="qr" size={18} className="mt-0.5 shrink-0 text-violet" /> QR{qr.label ? ` — ${qr.label}` : ""}
+                </p>
               )}
             </div>
           ) : (
@@ -199,13 +197,29 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
           <b className="mt-0.5 block">Send {fullInPayCurrency > 0n ? php(fullInPayCurrency, payIn) : `less than ${php(1n, payIn)}: pay in ${currency}`}</b>
         </p>
       )}
+      {canPayByQr && (
+        <Button full icon="qr" onClick={() => setPaymentScreen("qr")}>
+          Pay by QR
+        </Button>
+      )}
       {canReport && (
-        <Button full variant={sentSome ? "secondary" : "primary"} icon="arrowUp" disabled={fullInPayCurrency === 0n} onClick={() => setReporting(true)}>
+        <Button full variant={sentSome || canPayByQr ? "secondary" : "primary"} icon="arrowUp" disabled={fullInPayCurrency === 0n} onClick={() => setPaymentScreen("report")}>
           {agreedReplacement ? "Record the money you already sent" : sentSome ? "I sent more" : rate && fullInPayCurrency ? `I sent ${php(fullInPayCurrency, payIn)}` : `I sent ${php(edge.capacity)}`}
         </Button>
       )}
       <ReportList edge={edge} role="sender" />
-      {reporting && <ReportSheet edge={edge} replaces={agreedReplacement} hasQr={Boolean(instr?.qrAssetId)} payIn={payIn} rate={rate} onClose={() => setReporting(false)} />}
+      {paymentScreen && (
+        <ReportSheet
+          edge={edge}
+          replaces={agreedReplacement}
+          qr={qr}
+          payIn={payIn}
+          rate={rate}
+          startedWithQr={paymentScreen === "qr"}
+          canReport={canReport}
+          onClose={() => setPaymentScreen(null)}
+        />
+      )}
     </Card>
   );
 }
@@ -216,16 +230,69 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
  * and what it counts as comes from the day's locked rate. The server
  * recomputes the credit and refuses it if the rate moved.
  */
-function ReportSheet({ edge, replaces, hasQr, payIn, rate, onClose }: { edge: EdgeView; replaces: string | null; hasQr: boolean; payIn: string; rate: ExchangeRate | null; onClose: () => void }) {
+function ReportSheet({ edge, replaces, qr, payIn, rate, startedWithQr, canReport, onClose }: {
+  edge: EdgeView;
+  replaces: string | null;
+  qr: { id: string; label: string | null } | null;
+  payIn: string;
+  rate: ExchangeRate | null;
+  startedWithQr: boolean;
+  canReport: boolean;
+  onClose: () => void;
+}) {
   const { name, money: php, currency } = useEvent();
   const { run, error } = useInlineAction();
+  const payee = name(edge.to);
   const capacity = BigInt(edge.capacity);
   const fx = rate ? new ForeignPayment(rate) : null;
   const maxSend = fx ? fx.toSend(capacity) : capacity;
+  const [showQr, setShowQr] = useState(startedWithQr);
   const [amount, setAmount] = useState(toMinorInput(maxSend.toString(), payIn));
-  const [method, setMethod] = useState<"CASH" | "QR">(hasQr ? "QR" : "CASH");
+  const [method, setMethod] = useState<"CASH" | "QR">(qr ? "QR" : "CASH");
   const [note, setNote] = useState("");
   const key = useRef(newIdempotencyKey()); // same key on retry → no duplicate report
+  const availableQr = canReport && !replaces && maxSend > 0n ? qr : null;
+
+  if (showQr) {
+    return (
+      <Sheet
+        open
+        onClose={onClose}
+        title={`Pay ${payee} by QR`}
+        footer={
+          availableQr && (
+            <Button full onClick={() => {
+              setAmount(toMinorInput(maxSend.toString(), payIn));
+              setMethod("QR");
+              setShowQr(false);
+            }}>
+              I sent it
+            </Button>
+          )
+        }
+      >
+        {availableQr ? (
+          <div className="mx-auto flex max-w-sm flex-col items-center gap-4 text-center">
+            <div>
+              <p className="text-[14px] font-semibold text-muted">Amount to send</p>
+              <p className="tnum wrap-anywhere text-[clamp(2rem,8vw,3rem)] leading-tight font-bold" data-testid="qr-payment-amount">
+                {php(maxSend, payIn)}
+              </p>
+              {rate && <p className="mt-1 text-[14px] text-muted">Counts as {php(capacity)} at the ECB rate for {shortDay(rate.date)}</p>}
+            </div>
+            <CopyButton text={formatMinorNumber(maxSend, payIn).replace(/,/g, "")} label="Copy amount" />
+            {availableQr.label && <p className="wrap-anywhere text-[15px] font-semibold">{availableQr.label}</p>}
+            {/* The QR is private and needs the browser's same-origin credentials. */}
+            <img src={`/api/assets/${availableQr.id}`} alt={`Payment QR shared by ${payee}`} className="max-h-[42dvh] w-full max-w-[320px] rounded-2xl border border-line bg-white object-contain p-3" />
+            <p className="text-[14px] text-muted">Check the name and currency in your payment app before sending</p>
+          </div>
+        ) : (
+          <Notice tone="warn">This payment is no longer available, so close this screen and check the latest balance</Notice>
+        )}
+      </Sheet>
+    );
+  }
+
   const sent = toMinor(amount, payIn);
   const tooMuch = sent !== null && BigInt(sent) > maxSend;
   // What it counts as on the transfer (settle-up currency).
@@ -245,14 +312,15 @@ function ReportSheet({ edge, replaces, hasQr, payIn, rate, onClose }: { edge: Ed
     <Sheet
       open
       onClose={onClose}
-      title={replaces ? `Record the money you sent ${name(edge.to)}` : "How much did you send?"}
+      onBack={startedWithQr && availableQr ? () => setShowQr(true) : undefined}
+      title={replaces ? `Record the money you sent ${payee}` : "How much did you send?"}
       footer={
         <div className="space-y-2">
           <ActionError message={error} />
           <Button
             full
-            busyLabel="Sending…"
-            disabled={credit === null}
+            busyLabel="Recording…"
+            disabled={!canReport || credit === null || (method === "QR" && !qr)}
             onClick={async () => {
               if (credit === null || !sent) return;
               const body = {
@@ -263,7 +331,7 @@ function ReportSheet({ edge, replaces, hasQr, payIn, rate, onClose }: { edge: Ed
                 ...(rate ? { paid: { currency: payIn, amount: sent, rateDate: rate.date } } : {}),
                 ...(replaces ? { replacesReportId: replaces } : {}),
               };
-              const ok = await run(() => api.post(`/api/edges/${edge.id}/reports`, body), `Sent, ${name(edge.to)} will confirm`);
+              const ok = await run(() => api.post(`/api/edges/${edge.id}/reports`, body), `Sent, ${payee} will confirm`);
               if (ok) onClose();
               return ok;
             }}
@@ -274,7 +342,7 @@ function ReportSheet({ edge, replaces, hasQr, payIn, rate, onClose }: { edge: Ed
       }
     >
       <div className="space-y-4">
-        <Notice tone="info">Only record money you’ve already sent, which stays “sent” until {name(edge.to)} says it arrived</Notice>
+        <Notice tone="info">Only record money you’ve already sent, which stays “sent” until {payee} says it arrived</Notice>
         <Field
           label={rate ? `Amount sent in ${currencyInfo(payIn).name}` : "Amount sent"}
           hint={rate ? `Up to ${php(maxSend, payIn)} (= ${php(capacity)} at 1 ${payIn} = ${rate.rateText()} ${currency}, ECB ${shortDay(rate.date)}), and sending part of it is fine` : `Up to ${php(capacity)}, and sending part of it is fine`}
@@ -291,8 +359,8 @@ function ReportSheet({ edge, replaces, hasQr, payIn, rate, onClose }: { edge: Ed
           <legend className="mb-1.5 text-[15px] font-semibold">How</legend>
           <div className="grid grid-cols-2 gap-2">
             {(["CASH", "QR"] as const).map((m) => (
-              <label key={m} className={`card flex min-h-12 items-center gap-2 p-3 ${method === m ? "border-violet ring-2 ring-violet-soft" : ""} ${m === "QR" && !hasQr ? "opacity-50" : ""}`}>
-                <input type="radio" name="method" className="size-5 accent-[var(--violet)]" checked={method === m} disabled={m === "QR" && !hasQr} onChange={() => setMethod(m)} />
+              <label key={m} className={`card flex min-h-12 items-center gap-2 p-3 ${method === m ? "border-violet ring-2 ring-violet-soft" : ""} ${m === "QR" && !qr ? "opacity-50" : ""}`}>
+                <input type="radio" name="method" className="size-5 accent-[var(--violet)]" checked={method === m} disabled={m === "QR" && !qr} onChange={() => setMethod(m)} />
                 <Icon name={m === "CASH" ? "cash" : "qr"} size={18} /> {m === "CASH" ? "Cash" : "QR / e-wallet"}
               </label>
             ))}

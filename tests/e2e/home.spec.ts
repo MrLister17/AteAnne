@@ -68,12 +68,21 @@ test("event Home: one next action first, invite + “Everyone’s here”, the g
   await expect(card.getByTestId("next-status")).toHaveText("Did you pay for anything else?");
   await expect(card.getByRole("button", { name: "I’m done adding receipts" })).toBeInViewport();
   await expect(card.getByRole("button")).toHaveCount(2); // the action + "Add a receipt"
-  // The rest of Mark's list is folded away.
-  await page.getByText("Everything left (2)").click();
-  await expect(page.getByTestId("everything-left")).toContainText("Tap Everyone’s here");
+  // A direct link opens the remaining tasks and focuses the event's next steps.
+  const queue = page.getByTestId("attention-queue");
+  await expect(queue).toBeHidden();
+  await page.goto(`/e/${created.eventId}?focus=attention`);
+  await expect(page.getByTestId("event-attention")).toBeFocused();
+  await expect(queue).toBeVisible();
+  const review = queue.getByRole("button", { name: "Review task, Tap Everyone’s here" });
+  await review.click();
+  const task = page.getByRole("dialog", { name: "Review task" });
+  await expect(task.getByRole("button", { name: "Everyone’s here", exact: true })).toBeVisible();
+  await task.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(review).toBeFocused();
   // No estimate while someone hasn't answered: Mark would look like he paid for himself only.
   await expect(page.getByRole("status").filter({ hasText: /Net to (pay|receive)/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Everyone’s here" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Everyone’s here", exact: true })).toHaveCount(1);
   await expect(page.getByText("Waiting on", { exact: true })).toBeVisible();
   await expect(page.getByText("The bill freezes by itself once everyone is done", { exact: false })).toBeVisible();
 
@@ -92,7 +101,7 @@ test("event Home: one next action first, invite + “Everyone’s here”, the g
   // Saying you're done moves Mark's card on to "Is everyone here?" and offers Undo.
   await card.getByRole("button", { name: "I’m done adding receipts" }).click();
   await expect(card.getByTestId("next-status")).toHaveText("Is everyone here?");
-  await expect(page.getByRole("button", { name: "Everyone’s here" })).toHaveCount(1); // only in the card now
+  await expect(page.getByRole("button", { name: "Everyone’s here", exact: true })).toHaveCount(1); // only in the card now
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
 
   // ---------------------------------------------------------------- member
@@ -135,7 +144,7 @@ test("start screen: newcomers see how it works, returning people see their event
   await page.reload();
   const events = page.getByRole("heading", { name: "Your events on this phone" });
   await expect(events).toBeVisible();
-  await expect(page.getByRole("link", { name: /Barkada lunch/ })).toBeInViewport();
+  await expect(page.getByRole("link", { name: /^Barkada lunch as Ana/ })).toBeInViewport();
   expect(await top(events)).toBeLessThan(await top(page.getByRole("link", { name: "Start a split" })));
   await expect(page.getByRole("button", { name: /Watch the full walkthrough/ })).toBeHidden();
   await page.getByRole("heading", { name: "How it works" }).click();
@@ -260,4 +269,52 @@ test("Join asks one question at a time, catches a bad code early, and a shared l
   await expect(page.getByRole("heading", { name: "You’re in" })).toBeVisible();
   await ctx.close();
   await organizer.close();
+});
+
+test("site Home opens payment confirmation and the refreshed reminder preview", async ({ browser }, testInfo) => {
+  const use = testInfo.project.use as object;
+  const owner = await phone(browser, use);
+  const payer = await phone(browser, use);
+  const outsider = await phone(browser, use);
+  const { eventId, memberId, joinCode } = await post<{ eventId: string; memberId: string; joinCode: string }>(
+    owner, "/api/events", { title: "Dashboard dinner", displayName: "Mark" },
+  );
+  const eventURL = `/api/events/${eventId}`;
+  await post(payer, "/api/events/join", { code: joinCode, displayName: "Anne" });
+  await post(owner, `${eventURL}/receipts`, {
+    label: "Dinner",
+    payerMemberId: memberId,
+    payable: "20000",
+    equalSplit: true,
+    lines: [{ label: "Dinner", quantity: 1, amount: "20000", mode: "SHARED" }],
+  });
+  const before = await (await owner.request.get(eventURL)).json();
+  await post(owner, `${eventURL}/confirm-split`, { expectedFinancialVersion: before.event.financialVersion });
+  await post(owner, `${eventURL}/lock`, {});
+  await post(owner, `${eventURL}/instructions`, { acceptsCash: true });
+  const frozen = await (await owner.request.get(eventURL)).json();
+  await post(payer, `/api/edges/${frozen.settlement.edges[0].id}/reports`, { amount: "4000", method: "CASH", idempotencyKey: "dashboard-4000" });
+
+  const anonymous = await outsider.request.get("/api/me/summary");
+  expect(await anonymous.json()).toEqual({ balances: [], actions: [] });
+  expect(anonymous.headers()["cache-control"]).toContain("no-store");
+  const page = await owner.newPage();
+  await page.goto("/");
+  const balances = page.getByRole("region", { name: "Your balances" });
+  await expect(balances.getByText("₱100.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Copy reminder/ })).toHaveCount(0);
+  await expectPhoneFriendly(page);
+  const confirmation = page.getByRole("link", { name: "Confirm receipt in Dashboard dinner" });
+  await expect(confirmation).toHaveAttribute("href", `/e/${eventId}?focus=attention`);
+  await confirmation.click();
+  await expect(page.getByTestId("event-attention")).toBeFocused();
+  await page.getByTestId("next-card").getByRole("button", { name: "Yes, I got it" }).click();
+  await expect(page.getByTestId("next-card")).toHaveAttribute("data-next", "waiting");
+
+  await page.goto("/");
+  await expect(balances.getByText("₱60.00", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Copy reminder in Dashboard dinner" }).click();
+  await expect(page.getByRole("dialog", { name: "Copy reminder for Messenger" })).toBeVisible();
+  await expect(page.getByTestId("reminder-preview")).toContainText("PHP 60.00");
+  await Promise.all([owner.close(), payer.close(), outsider.close()]);
 });

@@ -4,6 +4,7 @@ import { EventViewBuilder } from "../readmodels/EventViewBuilder";
 import { Caller, callerParts } from "./BaseService";
 import { RateService, receiptDay } from "../fx/RateService";
 import { currencyInfo } from "@/domain/money/Currency";
+import { buildHomeSummary, type HomeSummary } from "../readmodels/HomeSummary";
 
 /** Read side: authorised event view and authenticated statement export. */
 export class QueryService {
@@ -13,6 +14,15 @@ export class QueryService {
     private readonly rates: RateService | null = null,
     private readonly repo = new EventRepository(),
   ) {}
+
+  async home(actorId: string, cutoff: Date): Promise<HomeSummary> {
+    const events = await this.repo.loadForHome(this.db, actorId, cutoff);
+    const settling = events.filter((event) => event.phase === "SETTLING").map((event) => event.id);
+    const instructions = settling.length
+      ? await this.db.paymentInstruction.findMany({ where: { current: true, member: { eventId: { in: settling } } }, select: { memberId: true } })
+      : [];
+    return buildHomeSummary(events, actorId, new Set(instructions.map((instruction) => instruction.memberId)));
+  }
 
   /** The event as `me` sees it; a manager acting for a guest sees it as the guest. */
   async view(caller: Caller, eventId: string) {
@@ -79,6 +89,7 @@ export class QueryService {
       receipts: view.receipts.map((r) => ({
         label: r.label,
         equalSplit: r.equalSplit,
+        ...(r.participantMemberIds ? { participantMemberIds: r.participantMemberIds } : {}),
         payer: name(r.payerId),
         currency: r.currency,
         purchasedOn: r.purchasedOn,

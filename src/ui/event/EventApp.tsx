@@ -86,6 +86,7 @@ function EventLoader({ eventId }: { eventId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [tab, setTabState] = useState<TabId>("overview");
+  const [focus, setFocus] = useState<(FocusTarget & { seq: number }) | null>(null);
   // Acting for a guest survives a refresh of this tab, but not closing it.
   const [actingAs, setActingAs] = useState<string | null>(() => readActing(eventId));
   const [personFor, setPersonFor] = useState<string | null>(null);
@@ -181,16 +182,26 @@ function EventLoader({ eventId }: { eventId: string }) {
       setView(null); // never show one person's screen while switching to another
       setActingAs(memberId);
       setTabState("overview");
+      setFocus(null);
       history.replaceState(null, "", "#overview");
       window.scrollTo({ top: 0 });
     },
     [eventId],
   );
 
-  // Restore tab from the URL hash so refresh / back keeps your place.
+  // Restore the tab or open a specific Home section from the all-events screen.
   useEffect(() => {
-    const h = window.location.hash.replace("#", "") as TabId;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value read after hydration
+    const url = new URL(window.location.href);
+    const entry = url.searchParams.get("focus");
+    if (entry === "attention" || entry === "reminder") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser URL read after hydration
+      setFocus({ overviewEntry: entry, seq: 1 });
+      url.searchParams.delete("focus");
+      url.hash = "overview";
+      history.replaceState(null, "", url);
+      return;
+    }
+    const h = url.hash.replace("#", "") as TabId;
     if (TABS.some((t) => t.id === h)) setTabState(h);
   }, []);
   const showTab = useCallback((t: TabId) => {
@@ -198,7 +209,6 @@ function EventLoader({ eventId }: { eventId: string }) {
     history.replaceState(null, "", `#${t}`);
     window.scrollTo({ top: 0 });
   }, []);
-  const [focus, setFocus] = useState<(FocusTarget & { seq: number }) | null>(null);
   /** A plain tab change (tab bar, links) forgets any earlier "open at" target. */
   const setTab = useCallback(
     (t: TabId) => {
@@ -306,7 +316,7 @@ function EventLoader({ eventId }: { eventId: string }) {
 
   return (
     <EventContext.Provider value={ctx}>
-      <Header view={ctx.view} stale={stale} onRefresh={reload} onStopActing={() => actAs(null)} onShow={() => setPersonFor(ctx.view.me.memberId)} />
+      <Header view={ctx.view} showBalance={shown !== "overview"} stale={stale} onRefresh={reload} onStopActing={() => actAs(null)} onShow={() => setPersonFor(ctx.view.me.memberId)} />
       <main className="pb-tabbar mx-auto w-full max-w-[520px] px-4 pt-3">
         {shown === "overview" && <OverviewTab />}
         {shown === "receipts" && <ReceiptsTab />}
@@ -358,7 +368,7 @@ function LoadingEvent({ onRetry }: { onRetry: () => Promise<boolean> }) {
   );
 }
 
-function Header({ view, stale, onRefresh, onStopActing, onShow }: { view: View; stale: { since: string; offline: boolean } | null; onRefresh: () => Promise<boolean>; onStopActing: () => void; onShow: () => void }) {
+function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: { view: View; showBalance: boolean; stale: { since: string; offline: boolean } | null; onRefresh: () => Promise<boolean>; onStopActing: () => void; onShow: () => void }) {
   const toast = useToast();
   const { shown } = useEvent();
   const step = stepOf(view.event.phase);
@@ -377,7 +387,7 @@ function Header({ view, stale, onRefresh, onStopActing, onShow }: { view: View; 
             {view.event.cancelled ? "Cancelled · unresolved amounts still count" : `Step ${step.index + 1} of ${STEPS.length} · ${step.label}`}
           </p>
         </div>
-        {net !== null && (
+        {showBalance && net !== null && (
           <div className="text-right" aria-label="My balance">
             <p className={`tnum text-[15px] font-bold ${net > 0n ? "text-receive" : net < 0n ? "text-pay" : ""}`}>
               {signed(net > 0n ? "+" : net < 0n ? "−" : "", shown(net, { abs: true }))}

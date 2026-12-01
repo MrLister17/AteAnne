@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api } from "../api";
-import { ActionError, Button, Sheet } from "../components/ui";
-import { useEvent, useInlineAction } from "./EventContext";
-import { cashAmount, isTask, namesList, receivedAmount, taskLine, waitingSentence, type NextView, type TaskView } from "./next";
+import { ActionError, Button, Disclosure, Sheet } from "../components/ui";
+import { useEvent, useInlineAction, type View } from "./EventContext";
+import { cashAmount, isTask, myTaskLine, namesList, receivedAmount, taskDestination, taskLine, waitingSentence, type NextView, type TaskView } from "./next";
 import { CashDisputeCard } from "./CashPayments";
 import { ReminderButton } from "./ReminderPanel";
 import { DidntArriveSheet } from "./SettlementSection";
@@ -16,7 +16,7 @@ type Where = "home" | "claim" | "pay";
  * button and at most one secondary link (D53). The server decides what comes
  * first (`view.next`); this only puts it into words.
  */
-export function NextCard({ where }: { where: Where }) {
+export function NextCard({ where, balance }: { where: Where; balance?: ReactNode }) {
   const { view } = useEvent();
   const next = view.next;
   // On Pay the transfer card itself is the action (or already says "Sent · Waiting for Mark"); it is highlighted instead.
@@ -24,11 +24,67 @@ export function NextCard({ where }: { where: Where }) {
   if (where === "pay" && next.kind === "waiting" && (next.sent || next.incoming)) return null;
   return (
     <section className="card space-y-3 border-violet/40 p-4" aria-labelledby="next-for-you" data-testid="next-card" data-next={next.kind}>
+      {balance}
       <h2 id="next-for-you" className="text-[13px] font-bold tracking-wide text-muted uppercase">
         {view.actingFor ? `Next for ${view.me.displayName}` : "Next for you"}
       </h2>
       <NextBody next={next} where={where} />
     </section>
+  );
+}
+
+function taskKey(task: TaskView): string {
+  if ("reportId" in task) return `${task.kind}:${task.reportId}`;
+  if ("receiptId" in task) return `${task.kind}:${task.receiptId}`;
+  if ("transferId" in task) return `${task.kind}:${task.transferId}`;
+  return task.kind;
+}
+
+/** The primary task stays in NextCard, with one way to review each remaining task. */
+export function AttentionQueue({ defaultOpen }: { defaultOpen: boolean }) {
+  const { view, me, name, currency, goTo } = useEvent();
+  const [selected, setSelected] = useState<string | null>(null);
+  const tasks = view.group.members.find((g) => g.memberId === me.memberId)?.tasks ?? [];
+  const rest = tasks.slice(1).filter((task) => task.kind !== "pay" || !view.cash.paused);
+  const selectedTask = selected ? tasks.find((task) => taskKey(task) === selected) : undefined;
+  const close = () => setSelected(null);
+  return (
+    <>
+      {rest.length > 0 && (
+        <Disclosure summary={`Needs your attention (${rest.length})`} icon="alert" className="card px-4 py-1" open={defaultOpen || undefined}>
+          <ul className="divide-y divide-line" data-testid="attention-queue">
+            {rest.map((task) => {
+              const key = taskKey(task);
+              const line = task.kind === "doneAdding" && needsReceipt(view) ? "Add the receipt you paid" : myTaskLine(task, name, currency);
+              return (
+                <li key={key} className="flex items-center justify-between gap-3 py-1.5 text-[15px]">
+                  <span className="min-w-0 break-words">{line}</span>
+                  <Button
+                    variant="secondary"
+                    className="!min-h-11 shrink-0 !px-3"
+                    aria-label={`Review task, ${line}`}
+                    onClick={() => {
+                      const destination = taskDestination(task);
+                      if (destination && task.kind !== "confirmReceived") goTo(destination.tab, destination.focus);
+                      else setSelected(key);
+                    }}
+                  >
+                    Review
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </Disclosure>
+      )}
+      {selectedTask && (
+        <Sheet open title="Review task" onClose={close}>
+          <div className="space-y-3">
+            <TaskBody key={selected} task={selectedTask} where="home" onNavigate={close} />
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -57,7 +113,7 @@ function NextBody({ next, where }: { next: NextView; where: Where }) {
   const [left, setLeft] = useState(false);
   const owner = me.isOwner;
 
-  if (isTask(next)) return <TaskBody task={next} where={where} />;
+  if (isTask(next)) return <TaskBody key={taskKey(next)} task={next} where={where} />;
 
   switch (next.kind) {
     case "waiting": {
@@ -81,7 +137,7 @@ function NextBody({ next, where }: { next: NextView; where: Where }) {
           <div className="flex flex-wrap items-center gap-x-3">
             {(next.on.length > 0 || next.reasons.length > 0) && <Secondary onClick={() => setLeft(true)}>See what’s left</Secondary>}
           </div>
-          {owner && <ReminderButton />}
+          {owner && where !== "home" && <ReminderButton />}
           {left && <WhatsLeft onClose={() => setLeft(false)} />}
         </>
       );
@@ -128,7 +184,11 @@ function NextBody({ next, where }: { next: NextView; where: Where }) {
   }
 }
 
-function TaskBody({ task, where }: { task: TaskView; where: Where }) {
+function needsReceipt(view: View): boolean {
+  return view.me.intent === "PAID_EXPENSE" && !view.receipts.some((r) => r.payerId === view.me.memberId);
+}
+
+function TaskBody({ task, where, onNavigate }: { task: TaskView; where: Where; onNavigate?: () => void }) {
   const { view, me, event, name, goTo, setTab, money, currency } = useEvent();
   const { run, error } = useInlineAction();
   const [didntArrive, setDidntArrive] = useState(false);
@@ -176,8 +236,7 @@ function TaskBody({ task, where }: { task: TaskView; where: Where }) {
     case "doneAdding": {
       const markDone = () => run(() => api.patch(`/api/events/${event.id}/me`, { entryComplete: true }), "You’re done adding receipts");
       // Said "I paid" but hasn't added a receipt yet: adding it is the obvious next tap, not "done".
-      const owesReceipt = me.intent === "PAID_EXPENSE" && !view.receipts.some((r) => r.payerId === me.memberId);
-      if (owesReceipt) {
+      if (needsReceipt(view)) {
         return (
           <>
             <Status title="Add the receipt you paid" line="Scan a photo or type the items" />
@@ -218,7 +277,10 @@ function TaskBody({ task, where }: { task: TaskView; where: Where }) {
             Everyone’s here
           </Button>
           <ActionError message={error} />
-          <Secondary onClick={() => goTo("overview", { invite: true })}>Invite more people</Secondary>
+          <Secondary onClick={() => {
+            onNavigate?.();
+            goTo("overview", { invite: true });
+          }}>Invite more people</Secondary>
         </>
       );
     }

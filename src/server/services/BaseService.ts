@@ -129,6 +129,7 @@ export abstract class BaseService {
           settleShares: Object.fromEntries([...st.settleShares].filter(([, v]) => v > 0n).map(([k, v]) => [k, v.toString()])),
           payable: r.payableCentavos.toString(),
           equalSplit: r.equalSplit,
+          ...(r.participantMemberIds.length ? { participantMemberIds: r.participantMemberIds } : {}),
           lines: r.lines.map((l) => ({ id: l.id, label: l.label, quantity: l.quantity, amount: l.amountCentavos.toString(), mode: l.mode })),
           adjustments: r.adjustments.map((a) => ({ id: a.id, kind: a.kind, label: a.label, amount: a.amountCentavos.toString(), scopeAll: a.scopeAll, eligibleLineIds: a.eligibleLineIds })),
           shares: [...st.shares.values()]

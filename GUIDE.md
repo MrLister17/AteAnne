@@ -25,6 +25,22 @@ When one organizer manages the split, open Home and tap **Confirm for everyone**
 
 **People without a phone ("guests"):** the organizer, or an **admin** the organizer appoints, adds them in People → *Add someone without a phone*. Tap their name in the roster to open **Act for them**, or use **Act for Lola** on Home, to claim her items and record her payments while showing her the screen (a coral "Acting for Lola" bar stays on top; **Done** goes back). **Show amount** opens a big-text screen with what she owes or is owed and what she had. Nobody can act for someone who has their own phone, a manager can't confirm a payment they themselves made to the guest, and People → **Activity** shows "Mark saved claims **for Lola**". If Lola gets a phone later, tap her name → *They got a phone? Give them access* to make a key she opens with "I have a recovery key".
 
+### Quick split (D69)
+
+From site Home choose **Quick split**, or choose it from an event during **Add & claim**. Type one expense such as `Dinner ₱2,400 with Anne and Mark`, tap **Review split**, then check the amount, currency, payer and people. The card shows each exact share. If a name or amount is unclear, pick the right person or edit the field. **Enter details manually** opens the same card. A payer selected as the only participant covers the whole expense, so nobody owes them for it.
+
+For a new event, enter your name and review the guests before saving. If a guest later wants to use their own phone, use People to give them their own access key and keep the same share. Other people can join normally with the event code. Save your personal recovery key before switching from Safari to the installed app. The Home Screen offer appears after you can already preview the split.
+
+### Balances and attention (D69)
+
+Site Home groups active balances by currency and shows payment directions separately. Open a task to act in its event. Event Home shows one current action and **Needs your attention** for the other things you can do. A payment already reported is waiting for its recipient, and reminders are copied for you to send.
+
+### Pay by QR (D69)
+
+On a transfer that has a QR, choose **Pay by QR** to see the payee, code and exact amount together. **Copy amount** copies the number in the currency shown. After sending it, choose **I sent it** and review the payment you recorded. Money counts when its recipient confirms it.
+
+---
+
 **Typing a receipt:** Qty × Price each fills the line total; the receipt total fills itself in (marked *Auto*) until you type the printed total, which switches to checking. Service charge and discounts can be a **percent** (service charge starts at 10%).
 
 **Sprint S7 shortcuts:** install AteAnne on the Home Screen **before** creating/joining (Safari requires its Share menu; other supported browsers show native confirmation). In the receipt editor, choose **Split this receipt equally among everyone**; each person accepts their own share in Claim. Home → Next step → **Copy reminder** refreshes, previews a group/person message, and copies it for you to paste into Messenger. It sends nothing automatically. Home → Next step → *Something wrong with the bill?* → **Correct the bill** starts a reasoned correction before Done, carrying confirmed payments into revised balances; the organizer re-freezes it with **Freeze the corrected bill**. People → tap the person → **Reissue access** lets the organizer check a lost-key member in person and privately hand over a 15-minute key; this trusted-circle power can grant that person’s access, so identity checking matters.

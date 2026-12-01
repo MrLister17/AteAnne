@@ -7,6 +7,7 @@
  * (FX_RATES_FAKE=1). iPhone 15 and 360px.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 const origin = "http://localhost:3100";
 const manilaDay = (offsetDays = 0) => new Date(Date.now() + 8 * 3600_000 + offsetDays * 86_400_000).toISOString().slice(0, 10);
@@ -16,6 +17,10 @@ async function phone(browser: Browser, use: object): Promise<BrowserContext> {
   await ctx.addInitScript(() => {
     localStorage.setItem("ateanne.tutorial.v1", "asked");
     sessionStorage.setItem("ateanne.install.browser.v1", "1");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => { (window as unknown as { copiedAmount: string }).copiedAmount = text; } },
+    });
   });
   return ctx;
 }
@@ -85,6 +90,17 @@ test("a baht receipt in a peso trip: converted at its day's rate, seen in baht, 
     await call(ctx, "patch", `/api/events/${created.eventId}/me`, { entryComplete: true });
   }
   await call(mark, "post", `/api/events/${created.eventId}/lock`, {});
+  const qrPng = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#000" } }).png().toBuffer();
+  const uploaded = await mark.request.post(`/api/events/${created.eventId}/assets`, {
+    headers: { origin },
+    multipart: {
+      kind: "QR",
+      file: { name: "payment.png", mimeType: "image/png", buffer: qrPng },
+      acceptsCash: "true",
+      acceptedCurrencies: "PHP,THB",
+    },
+  });
+  expect(uploaded.ok(), await uploaded.text()).toBe(true);
 
   // ---------------------------------------------------------------- Ana sees it in pesos, then in baht
   const anaPage = await ana.newPage();
@@ -98,7 +114,7 @@ test("a baht receipt in a peso trip: converted at its day's rate, seen in baht, 
   await expect(banner).toContainText("≈ −THB 513.88");
   await expect(banner).toContainText("PHP 835.06"); // the exact figure stays underneath
   await expect(anaPage.getByTestId("view-rate")).toContainText("1 THB = 1.625 PHP");
-  await expect(anaPage.getByLabel("My balance")).toContainText("≈ −THB 513.88");
+  await expect(anaPage.getByLabel("My balance")).toHaveCount(0);
   await noSidewaysScroll(anaPage);
   await anaPage.screenshot({ path: `test-results/screens/s10-home-baht-${testInfo.project.name}.png`, animations: "disabled" });
   // The choice is remembered on this phone.
@@ -107,14 +123,27 @@ test("a baht receipt in a peso trip: converted at its day's rate, seen in baht, 
 
   // ---------------------------------------------------------------- Ana pays in baht
   await tab(anaPage, "Pay");
+  await expect(anaPage.getByLabel("My balance")).toContainText("≈ −THB 513.88");
   const payIn = anaPage.getByTestId("pay-in");
   await payIn.getByRole("radio", { name: /Thai baht/ }).click();
   await expect(anaPage.getByTestId("pay-quote")).toContainText("1 THB = 1.625 PHP");
   await expect(anaPage.getByTestId("pay-quote")).toContainText("Send THB 513.88");
   await noSidewaysScroll(anaPage);
   await anaPage.screenshot({ path: `test-results/screens/s10-pay-in-baht-${testInfo.project.name}.png`, animations: "disabled" });
-  await anaPage.getByRole("button", { name: "I sent THB 513.88" }).click();
+  await anaPage.getByRole("button", { name: "Pay by QR" }).click();
+  const qr = anaPage.getByRole("dialog", { name: "Pay Mark by QR" });
+  await expect(qr.getByTestId("qr-payment-amount")).toHaveText("THB 513.88");
+  await expect(qr.getByAltText("Payment QR shared by Mark")).toHaveJSProperty("naturalWidth", 200);
+  await expect(qr.getByText(/Counts as PHP 835.06/)).toBeVisible();
+  await qr.getByRole("button", { name: "Copy amount" }).click();
+  await expect(qr.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await anaPage.evaluate(() => (window as unknown as { copiedAmount: string }).copiedAmount)).toBe("513.88");
+  await qr.getByRole("button", { name: "I sent it" }).click();
   const report = anaPage.getByRole("dialog", { name: "How much did you send?" });
+  await expect(report.getByLabel("QR / e-wallet")).toBeChecked();
+  await report.getByRole("button", { name: "Back" }).click();
+  await expect(qr.getByTestId("qr-payment-amount")).toHaveText("THB 513.88");
+  await qr.getByRole("button", { name: "I sent it" }).click();
   await expect(report.getByTestId("counts-as")).toContainText("Counts as PHP 835.06");
   await report.getByRole("button", { name: "I sent THB 513.88" }).click();
   await expect(anaPage.getByText("Sent, Mark will confirm")).toBeVisible();

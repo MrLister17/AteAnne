@@ -7,27 +7,56 @@ import { Brand, PageShell } from "@/ui/components/Shell";
 import { Badge, Notice, SectionTitle } from "@/ui/components/ui";
 import { Icon } from "@/ui/components/Icon";
 import { InstallPrompt } from "@/ui/pwa/InstallPrompt";
+import { HomeDashboard } from "@/ui/home/HomeDashboard";
 import { TutorialButton } from "@/ui/tutorial/TutorialProvider";
 import { timeAgo } from "@/ui/format";
 import { PHASE_LABEL, type Phase } from "@/domain/event/PhaseMachine";
 import { isInstalledApp } from "@/ui/recovery";
+import type { HomeSummary } from "@/server/readmodels/HomeSummary";
 
 type MyEvent = { eventId: string; title: string; phase: Phase; cancelled: boolean; isOwner: boolean; displayName: string; currency?: string; updatedAt: string };
 
 /**
- * Start screen (D48). Returning people see their events first; newcomers see
- * what Hatian is and the install step. Start / Join are the two big actions;
- * the recovery key is a lighter row right under them; help is the "?" icon.
+ * Returning people see their balances, actions and events. New visitors can
+ * draft a quick split, start a manual split, join or recover an event.
  */
 export default function Home() {
   const [events, setEvents] = useState<MyEvent[] | null>(null);
   const [installed, setInstalled] = useState(false);
+  const [summary, setSummary] = useState<HomeSummary | null>(null);
+  const [summaryError, setSummaryError] = useState(false);
+  const [retrySummary, setRetrySummary] = useState(0);
   useEffect(() => {
     api.get<{ events: MyEvent[] }>("/api/me").then((r) => setEvents(r.events)).catch(() => setEvents([]));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value read after hydration
     setInstalled(isInstalledApp());
   }, []);
   const returning = Boolean(events?.length);
+  useEffect(() => {
+    if (!returning) return;
+    let current = true;
+    let request = 0;
+    async function loadSummary() {
+      const id = ++request;
+      try {
+        const next = await api.get<HomeSummary>("/api/me/summary");
+        if (!current || id !== request) return;
+        setSummary(next);
+        setSummaryError(false);
+      } catch {
+        if (!current || id !== request) return;
+        setSummary(null);
+        setSummaryError(true);
+      }
+    }
+    const onVisible = () => { if (!document.hidden) void loadSummary(); };
+    void loadSummary();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      current = false;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [returning, retrySummary]);
 
   return (
     <PageShell>
@@ -35,6 +64,18 @@ export default function Home() {
         <Brand />
         <TutorialButton variant="icon" />
       </div>
+
+      {returning && summary && (summary.balances.length > 0 || summary.actions.length > 0) && <HomeDashboard summary={summary} />}
+      {returning && summaryError && (
+        <Notice tone="info">
+          Couldn’t load your balances and actions
+          <button type="button" className="ml-2 inline-flex min-h-11 items-center font-semibold text-violet underline" onClick={() => setRetrySummary((n) => n + 1)}>Try again</button>
+        </Notice>
+      )}
+
+      <Link href="/quick-split" className="mt-4 mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-violet px-5 text-[17px] font-semibold text-violet-ink shadow-sm active:opacity-90">
+        <Icon name="plus" /> Quick split
+      </Link>
 
       {returning && (
         <>
@@ -61,8 +102,8 @@ export default function Home() {
       )}
 
       <div className="mt-6 grid gap-3">
-        <Link href="/new" className="flex min-h-14 items-center gap-3 rounded-2xl bg-violet px-5 text-[17px] font-semibold text-violet-ink shadow-sm active:opacity-90">
-          <Icon name="plus" /> Start a split
+        <Link href="/new" className="card flex min-h-14 items-center gap-3 px-5 text-[17px] font-semibold active:bg-surface-2">
+          <Icon name="receipt" className="text-violet" /> Start a split
         </Link>
         <Link href="/join" className="card flex min-h-14 items-center gap-3 px-5 text-[17px] font-semibold active:bg-surface-2">
           <Icon name="users" className="text-violet" /> Join with a code

@@ -54,6 +54,7 @@ function view(phase: NextActionInput["phase"], extra: Partial<NextActionInput> =
       { id: "c", displayName: "Inactive", active: false },
     ],
     group: { members: toWire(new NextActions(input).group()), reasons: [] },
+    cash: { paused: Boolean(input.cash?.some((report) => report.status === "REPORTED")) },
   } as unknown as EventView;
 }
 
@@ -94,6 +95,15 @@ describe("manual Messenger reminders", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].tasks[0]).toContain("PHP 50.01 to Mark");
     expect(rows[0].tasks[0]).toContain("do not send it again");
+  });
+
+  it("asks for the pending cash confirmation before any new transfer", () => {
+    const rows = remindersFor(view("SETTLING", {
+      transfers: [edge()],
+      cash: [{ id: "cash", from: "b", to: "a", amount: 1_000n, status: "REPORTED", version: 1, dispute: null }],
+    }));
+    expect(rows.map((r) => r.memberId)).toEqual(["a"]);
+    expect(rows[0].tasks).toEqual(["Check whether PHP 10.00 from Juan arrived, then confirm it or say it didn't in the app"]);
   });
 
   it("directs both parties to a dispute instead of asking them to pay", () => {

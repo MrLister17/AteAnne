@@ -44,9 +44,17 @@ test("the installed iPhone app skips the gate and the install card", async ({ pa
 for (const outcome of ["accepted", "dismissed"] as const) test(`native install requests confirmation once: ${outcome}`, async ({ browser }) => {
   const context = await browser.newContext({ userAgent: iphoneUa });
   const page = await context.newPage();
-  await page.addInitScript(() => localStorage.setItem("ateanne.tutorial.v1", "asked"));
+  await page.addInitScript(() => {
+    localStorage.setItem("ateanne.tutorial.v1", "asked");
+    window.addEventListener("beforeinstallprompt", (event) => {
+      if (!event.isTrusted) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  });
   await page.goto("/");
-  await expect(page.getByRole("complementary", { name: "Install Hatian" })).toBeVisible();
+  const installCard = page.getByRole("complementary", { name: "Install Hatian" });
+  await expect(installCard.getByRole("button", { name: "Add to Home Screen", exact: true })).toBeVisible();
   await page.evaluate((outcome) => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
     Object.assign(event, {
@@ -55,7 +63,9 @@ for (const outcome of ["accepted", "dismissed"] as const) test(`native install r
     });
     window.dispatchEvent(event);
   }, outcome);
+  await expect(installCard.getByRole("button", { name: "Install Hatian", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Join with a code" }).click();
+  await expect(page.getByRole("heading", { name: "Join with a code" })).toBeVisible();
   await page.getByRole("button", { name: "Install Hatian", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: outcome === "accepted" ? "Added! Open Hatian from your Home Screen" : "Installation was cancelled" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-prompt-calls", "1");

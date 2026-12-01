@@ -17,7 +17,11 @@ export function remindersFor(view: EventView): Reminder[] {
   if (view.event.cancelled || view.event.phase === "DONE") return [];
   const name = (id: string) => view.members.find((m) => m.id === id)?.displayName ?? "someone";
   return view.group.members
-    .map((g) => ({ memberId: g.memberId, name: name(g.memberId), tasks: [...new Set(g.tasks.map((t) => reminderLine(t, name, view.event.currency)))] }))
+    .map((g) => ({
+      memberId: g.memberId,
+      name: name(g.memberId),
+      tasks: [...new Set(g.tasks.filter((t) => t.kind !== "pay" || !view.cash.paused).map((t) => reminderLine(t, name, view.event.currency)))],
+    }))
     .filter((r) => r.tasks.length > 0);
 }
 

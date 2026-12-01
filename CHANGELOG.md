@@ -8,6 +8,16 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
+## Quick split, balance and payments (2026-12-01 Manila)
+
+Decision **D69**.
+
+- **Quick split.** Enter a sentence or fill in the details, review the payer and exact shares, then save. Use it from site Home or an event in Add & claim. The composer understands common English and Taglish phrases. Event organizers can start with named guests and share individual access keys from People.
+- **First use.** The first draft is available before installation or the walkthrough. Saving a new event includes its first expense in the same transaction. The usual personal recovery key is offered after saving.
+- **Home.** Site Home shows active balances by currency, with amounts owed and owing kept separate. Event Home keeps the current balance and primary action together and gives each remaining task an action. Reminders open the existing copy flow.
+- **Payment.** A focused QR screen shows the payee, the exact amount in the currency being sent, and a copy control. The recipient still confirms money received.
+- **Database.** Additive migration `20261201000000_quick_splits` stores explicit receipt participants and retry keys. Existing equal receipts continue to use the active roster.
+
 ## Join with a code, one question at a time (2026-11-26 Manila) · merged to `main` and deployed
 
 Decision **D68**. UI only: no API, migration or money-rule change.

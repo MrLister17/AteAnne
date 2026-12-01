@@ -2,12 +2,11 @@
 import { expect, test } from "@playwright/test";
 import { TUTORIAL_STEPS } from "../../src/ui/tutorial/steps";
 
-test("first visit asks once; walkthrough covers every step; button reopens it", async ({ page }) => {
+test("Home offers the walkthrough without blocking the first action and the help button reopens it", async ({ page }) => {
   await page.goto("/");
-  const ask = page.getByRole("dialog", { name: "First time here?" });
-  await expect(ask).toBeVisible();
-  await page.screenshot({ path: "test-results/screens/11-first-visit-ask.png", animations: "disabled" });
-  await ask.getByRole("button", { name: "Show me how" }).click();
+  await expect(page.getByRole("dialog", { name: "First time here?" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Quick split" })).toBeVisible();
+  await page.getByRole("button", { name: /Tutorial: how to use Hatian/ }).first().click();
 
   const tour = page.getByRole("dialog", { name: "How to use Hatian" });
   for (const [n, step] of TUTORIAL_STEPS.entries()) {
