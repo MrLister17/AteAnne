@@ -2,13 +2,19 @@
 
 ## Vercel Web Analytics (2026-12-01 Manila)
 
-D70 was prepared in a session that could not reach the npm registry, so `npm ci` and the check chain (`lint`, `typecheck`, `test:unit`, `test:integration`, `build`, `test:e2e`) were **not run** there. They run in CI on push and must pass before merging to `main`.
+D70 was prepared in a session that could not reach the npm registry, so the check chain ran in GitHub Actions CI run 46676941627 on `feature/vercel-analytics` (`0608dcd`), Node 22, PostgreSQL 16, Chromium.
 
 | Check | Result |
 | --- | --- |
-| `redactAnalyticsUrl` cases from `tests/unit/analytics-url.test.ts`, run directly with Node 22.23.5 (`--experimental-strip-types`) | 8 of 8 passed |
-| `@vercel/analytics` 2.0.1 peer ranges against `next` 16.4.6 and `react` 19.3.1 | Satisfied (`next >= 13`, `react ^18 \|\| ^19`) |
-| Full check chain | Not run, pending CI |
+| `redactAnalyticsUrl` cases, run locally with Node 22.23.5 before pushing | 8 of 8 passed |
+| `npm ci` (verifies the hand-written lockfile entry and its integrity) | Passed |
+| `npm run test:reference` | Passed |
+| `npm run lint` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 271 passed (266 before, plus 5 in `analytics-url.test.ts`) |
+| `npm run test:integration` | 94 passed |
+| `npm run build` | Passed |
+| `npm run test:e2e` | 89 passed |
 
 ## Quick split, balance and payments (2026-12-01 Manila)
 

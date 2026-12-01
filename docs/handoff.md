@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-01 Manila (D70 on branch `feature/vercel-analytics`, pending CI; D69 deployed at `b3fe6e1`)_
+_Last updated: 2026-12-01 Manila (D70, merged to `main`)_
 
 ## Web Analytics (D70)
 
