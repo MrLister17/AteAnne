@@ -21,6 +21,11 @@ The automated cold first save took 6.49 seconds on the iPhone profile and 1.10 s
 
 The integration database simulated hosted API role grants. Row-level security is enabled for quick-split retry records, and the migration revoked access for the three API roles. The tests cover concurrent retries, late arrivals, exact shares, pending payment handling, and access across browser sessions.
 
+
+### Production verification
+
+Vercel marked feature commit `b3fe6e1` ready on 2026-12-01. The production health check reported `ok: true`, version `b3fe6e1`, the configured receipt scanner, and healthy ECB rates. The landing page and `/quick-split` returned 200. The anonymous Home summary returned an empty result with `Cache-Control: no-store`. The production checks did not create events or record payments. [Production site](https://ateanne.vercel.app/) · [Feature CI run](https://github.com/MrLister17/AteAnne/actions/runs/46552298450)
+
 ## Join with a code, one question at a time (2026-11-26 Manila)
 
 Branch `claude/nice-einstein-jqrcjj` (D68). Same Linux container after a session restart (PostgreSQL 16 started again, isolated `ateanne_test`), Node 22.23.5, pre-installed Chromium, synthetic data, the fake receipt reader and fake exchange rates.

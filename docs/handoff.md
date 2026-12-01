@@ -1,6 +1,6 @@
 # Handoff
 
-_Last updated: 2026-12-01 Manila (D69)_
+_Last updated: 2026-12-01 Manila (D69, deployed at `b3fe6e1`)_
 
 ## Quick split, balances and QR pay (D69)
 
