@@ -1,6 +1,13 @@
 # Handoff
 
-_Last updated: 2026-12-01 Manila (D70, deployed at `e006152`; production `/api/health` not yet checked)_
+_Last updated: 2026-12-03 Manila (D71)_
+
+## Browser-first onboarding and sample (D71)
+
+- Home now distinguishes split-one-expense, itemized-receipt, and join actions. All walkthrough entry points are opt-in.
+- `/quick-split?demo=1` uses its own interactive component with the existing exact-money allocator, no identity or event API, and no Save action. The normal composer and event-targeting route still save normally.
+- The first mobile browser continuation retains the existing session choice and recovery-key reveal. Installation is optional from Home; browser users with events see an explicit reminder to keep recovery keys before switching to the installed app.
+- See [test report](test-report.md) for checks performed.
 
 ## Web Analytics (D70)
 

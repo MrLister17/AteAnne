@@ -94,7 +94,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     who: "Organizer",
     title: "Start a split and invite friends",
     points: [
-      "Tap “Start a split” and name it",
+      "Tap “Split an itemized receipt” and name it",
       "Tap “Share link” to send the code to your group chat",
     ],
     art: (

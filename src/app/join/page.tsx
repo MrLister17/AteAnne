@@ -11,6 +11,7 @@ import { IntentPicker } from "@/ui/components/IntentPicker";
 import { StepProgress } from "@/ui/components/StepProgress";
 import { looksLikeRecoveryKey } from "@/ui/recovery";
 import { InstallFirst } from "@/ui/pwa/InstallFirst";
+import { TutorialButton } from "@/ui/tutorial/TutorialProvider";
 
 const STEPS = 3;
 /** Answers from the server about the code itself send you back to the code question. */
@@ -105,7 +106,7 @@ export default function Join() {
   const describedBy = `${inputId}-hint`;
   return (
     <PageShell title="Join with a code" onBack={step > 0 ? goBack : undefined}>
-      <InstallFirst joinCode={isKey ? undefined : code} recovery={isKey}>
+      <InstallFirst recovery={isKey}>
         <form
           noValidate
           className="mt-2 space-y-6"
@@ -183,6 +184,7 @@ export default function Join() {
           )}
         </form>
       </InstallFirst>
+      <div className="mt-6"><TutorialButton variant="inline" /></div>
     </PageShell>
   );
 }

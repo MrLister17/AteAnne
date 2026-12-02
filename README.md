@@ -7,7 +7,7 @@
 Hatian (formerly AteAnne) is a **mobile-first, installable web app** for splitting shared expenses by **what each person actually had**, then settling with **payments that only the receiver can confirm**.
 
 - Whoever paid enters the receipt: items, quantities, discounts, service charge, exact total.
-- First-time visitors are asked if they want a quick walkthrough; a **Tutorial** (?) button opens it any time.
+- The **Tutorial** (?) button opens an optional walkthrough, and [Try a sample split](https://ateanne.vercel.app/quick-split?demo=1) lets visitors adjust a sample bill without saving an event.
 - Optional **Scan a receipt**: take a photo and a vision model drafts the items, service charge and total for you to check. Use Groq's free tier (`GROQ_API_KEY`) or Claude (`ANTHROPIC_API_KEY`).
 - Everyone claims their own items — shared equally or by piece — or says “I got nothing from this receipt”.
 - When everyone is done, the server-calculated split (to the centavo) freezes by itself. No extra approval round: claiming is the agreement.

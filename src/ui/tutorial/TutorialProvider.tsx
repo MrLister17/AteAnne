@@ -1,81 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { TUTORIAL_STEPS } from "./steps";
 
-/** Per-browser convenience flag only (no personal data). Safe if storage is blocked. */
-export const TUTORIAL_KEY = "ateanne.tutorial.v1";
-
-function readFlag(): string | null {
-  try {
-    return localStorage.getItem(TUTORIAL_KEY);
-  } catch {
-    return null;
-  }
-}
-function writeFlag(value: "asked" | "done") {
-  try {
-    localStorage.setItem(TUTORIAL_KEY, value);
-  } catch {
-    /* private mode — the ask may reappear next visit; harmless */
-  }
-}
-
-/** Completing Quick split gives first-time visitors the walkthrough through use. */
-export function dismissTutorialPrompt() {
-  if (!readFlag()) writeFlag("asked");
-}
-
 const TutorialCtx = createContext<{ open: () => void }>({ open: () => undefined });
 export const useTutorial = () => useContext(TutorialCtx);
 
-/**
- * First visit: a simple ask ("Want a quick walkthrough?"). Any time: the
- * tutorial button opens the full start-to-finish walkthrough.
- */
+/** The walkthrough opens only when requested and never blocks a start or invite. */
 export function TutorialProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState(false);
-
-  const showWelcome = pathname === "/new" || pathname === "/join" || pathname === "/recover";
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only flag read after hydration
-    setAsking(showWelcome && !readFlag());
-  }, [pathname, showWelcome]);
-
-  const openTutorial = useCallback(() => {
-    setAsking(false);
-    setOpen(true);
-  }, []);
+  const openTutorial = useCallback(() => setOpen(true), []);
 
   return (
     <TutorialCtx.Provider value={{ open: openTutorial }}>
       {children}
-      {showWelcome && asking && (
-        <WelcomeAsk
-          onYes={() => {
-            writeFlag("asked");
-            openTutorial();
-          }}
-          onNo={() => {
-            writeFlag("asked");
-            setAsking(false);
-          }}
-        />
-      )}
-      {open && (
-        <Walkthrough
-          onClose={(finished) => {
-            if (finished) writeFlag("done");
-            setOpen(false);
-          }}
-        />
-      )}
+      {open && <Walkthrough onClose={() => setOpen(false)} />}
     </TutorialCtx.Provider>
   );
 }
@@ -102,35 +43,7 @@ function Modal({ onEscape, className, children, ...aria }: { onEscape: () => voi
   );
 }
 
-function WelcomeAsk({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
-  return (
-    <Modal onEscape={onNo} aria-labelledby="welcome-title" className="m-0 mt-auto w-full max-w-none bg-transparent p-0 backdrop:bg-black/40 sm:m-auto sm:max-w-[440px]">
-      <div className="animate-sheet safe-bottom rounded-t-3xl bg-bg px-5 pt-5 pb-5 sm:rounded-3xl">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden />
-        <div className="flex items-center gap-3">
-          <img src="/icons/icon-192.png" alt="" className="size-12 rounded-xl" />
-          <div>
-            <h2 id="welcome-title" className="text-[20px] font-bold">
-              First time here?
-            </h2>
-            <p className="text-[15px] text-muted">Want a 1-minute walkthrough?</p>
-          </div>
-        </div>
-        <div className="mt-5 grid gap-2">
-          <button type="button" autoFocus onClick={onYes} className="btn btn-primary">
-            Show me how
-          </button>
-          <button type="button" onClick={onNo} className="btn btn-secondary">
-            Maybe later
-          </button>
-        </div>
-        <p className="mt-3 text-center text-[13px] text-muted">Tap ? anytime to see it again</p>
-      </div>
-    </Modal>
-  );
-}
-
-function Walkthrough({ onClose }: { onClose: (finished: boolean) => void }) {
+function Walkthrough({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0);
   const step = TUTORIAL_STEPS[i];
   const last = i === TUTORIAL_STEPS.length - 1;
@@ -141,7 +54,7 @@ function Walkthrough({ onClose }: { onClose: (finished: boolean) => void }) {
 
   return (
     <Modal
-      onEscape={() => onClose(false)}
+      onEscape={() => onClose()}
       aria-label="How to use Hatian"
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") go(1);
@@ -152,14 +65,14 @@ function Walkthrough({ onClose }: { onClose: (finished: boolean) => void }) {
       <div className="flex h-full flex-col bg-bg sm:rounded-3xl">
         <header className="safe-top px-4">
           <div className="flex min-h-14 items-center gap-2">
-            <button type="button" onClick={() => onClose(false)} className="icon-btn -ml-2" aria-label="Close tutorial">
+            <button type="button" onClick={() => onClose()} className="icon-btn -ml-2" aria-label="Close tutorial">
               <Icon name="x" />
             </button>
             <p className="flex-1 text-[14px] font-semibold text-muted" aria-live="polite">
               Step {i + 1} of {TUTORIAL_STEPS.length}
             </p>
             {!last && (
-              <button type="button" onClick={() => onClose(false)} className="btn btn-ghost !min-h-11 !px-3 !text-[15px]">
+              <button type="button" onClick={() => onClose()} className="btn btn-ghost !min-h-11 !px-3 !text-[15px]">
                 Skip
               </button>
             )}
@@ -203,10 +116,10 @@ function Walkthrough({ onClose }: { onClose: (finished: boolean) => void }) {
         <footer className="safe-bottom border-t border-line px-4 pt-3 pb-3">
           {last ? (
             <div className="grid gap-2">
-              <Link href="/new" onClick={() => onClose(true)} className="btn btn-primary">
-                Start a split
+              <Link href="/new" onClick={() => onClose()} className="btn btn-primary">
+                Split an itemized receipt
               </Link>
-              <button type="button" onClick={() => onClose(true)} className="btn btn-secondary">
+              <button type="button" onClick={() => onClose()} className="btn btn-secondary">
                 Got it
               </button>
             </div>

@@ -13,7 +13,7 @@ test("preview, recover, retry a selected split, and confirm a payment", async ({
   });
   const coldStart = performance.now();
   await page.goto("/");
-  await page.getByRole("link", { name: "Quick split", exact: true }).click();
+  await page.getByRole("link", { name: /^Split one expense/ }).click();
   await expect(page.getByRole("button", { name: "Continue in this browser" })).toHaveCount(0);
   await page.getByLabel("What did you split?").fill("Dinner ₱100.01 with Anne and Mark");
   await page.getByRole("button", { name: "Review split", exact: true }).click();
@@ -124,4 +124,24 @@ test("preview, recover, retry a selected split, and confirm a payment", async ({
     await installed.close();
     await guestPhone.close();
   }
+});
+
+
+test("the sample split can be edited without accessing or saving an event", async ({ page }) => {
+  const eventRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/events")) eventRequests.push(request.url());
+  });
+  await page.goto("/quick-split?demo=1");
+  await expect(page.getByRole("heading", { name: "Try a sample split" })).toBeVisible();
+  await expect(page.getByText("₱800.00", { exact: true })).toHaveCount(3);
+  await page.getByRole("checkbox", { name: /^Anne/ }).uncheck();
+  await expect(page.getByText("₱1,200.00", { exact: true })).toHaveCount(2);
+  await page.getByLabel("Dinner total (PHP)").fill("100.01");
+  await expect(page.getByText("₱50.01", { exact: true })).toBeVisible();
+  await expect(page.getByText("₱50.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save split" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start my own split" })).toHaveAttribute("href", "/quick-split");
+  expect(eventRequests).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });

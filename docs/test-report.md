@@ -1,5 +1,17 @@
 # Test report
 
+## Browser-first onboarding and sample split (2026-12-03 Manila)
+
+D71 was checked with Node 24 and a local production build. No production events, receipts, or payments were created.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` and `npm run typecheck` | Passed |
+| `npm run test:unit` | 271 passed |
+| `npm run build` | Passed |
+| Local Chromium smoke, 360px and 393px | Passed: first-use action labels, one-tap sample, exact shares after changing amount and participants, no Save or event API requests, opt-in walkthrough, browser-first invite, invite code preserved and no API writes |
+| Prisma deploy against fresh loopback PostgreSQL 16.16 | All migrations applied |
+
 ## Vercel Web Analytics (2026-12-01 Manila)
 
 D70 was prepared in a session that could not reach the npm registry, so the check chain ran in GitHub Actions CI run 46676941627 on `feature/vercel-analytics` (`0608dcd`), Node 22, PostgreSQL 16, Chromium.

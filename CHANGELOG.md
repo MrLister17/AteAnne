@@ -8,6 +8,10 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
+## Clearer first use and a sample split (2026-12-03 Manila)
+
+Decision **D71**. Home distinguishes one shared total, itemized receipts, and joining with a code. `/quick-split?demo=1` opens a prefilled dinner example whose total and participants can be changed without creating an event. The walkthrough opens only when requested. New mobile identities can continue in the browser without seeing an install prompt, with recovery-key guidance before continuing and on Home if they later want to install. No migrations or changes to production money rules.
+
 ## Vercel Web Analytics (2026-12-01 Manila) · merged to `main` and deployed
 
 Decision **D70**. No API, migration, money-rule or UI copy change.

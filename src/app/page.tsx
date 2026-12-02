@@ -73,9 +73,14 @@ export default function Home() {
         </Notice>
       )}
 
-      <Link href="/quick-split" className="mt-4 mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-violet px-5 text-[17px] font-semibold text-violet-ink shadow-sm active:opacity-90">
-        <Icon name="plus" /> Quick split
+      <Link href="/quick-split" className="mt-4 mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-violet px-5 py-3 text-[17px] font-semibold text-violet-ink shadow-sm active:opacity-90">
+        <Icon name="plus" className="shrink-0" />
+        <span>Split one expense<span className="block text-sm font-normal">Share one total among friends</span></span>
       </Link>
+
+      {!returning && (
+        <Link href="/quick-split?demo=1" className="-mt-4 mb-2 flex min-h-11 items-center px-1 text-sm font-semibold text-violet underline underline-offset-2">Try a sample split</Link>
+      )}
 
       {returning && (
         <>
@@ -103,10 +108,12 @@ export default function Home() {
 
       <div className="mt-6 grid gap-3">
         <Link href="/new" className="card flex min-h-14 items-center gap-3 px-5 text-[17px] font-semibold active:bg-surface-2">
-          <Icon name="receipt" className="text-violet" /> Start a split
+          <Icon name="receipt" className="shrink-0 text-violet" />
+          <span>Split an itemized receipt<span className="block text-sm font-normal text-muted">Let everyone claim what they had</span></span>
         </Link>
         <Link href="/join" className="card flex min-h-14 items-center gap-3 px-5 text-[17px] font-semibold active:bg-surface-2">
-          <Icon name="users" className="text-violet" /> Join with a code
+          <Icon name="users" className="shrink-0 text-violet" />
+          <span>Join with a code<span className="block text-sm font-normal text-muted">Open a split someone shared</span></span>
         </Link>
         <Link href="/recover" className="flex min-h-12 items-center gap-3 rounded-2xl px-5 text-[16px] font-semibold active:bg-surface-2">
           <Icon name="key" className="text-coral" />
@@ -122,10 +129,6 @@ export default function Home() {
           </Notice>
         </div>
       )}
-
-      <div className="mt-6">
-        <InstallPrompt quiet />
-      </div>
 
       {/* Newcomers see the steps; people who already have events can open them. Remounts when that changes. */}
       <details key={returning ? "returning" : "new"} className="group mt-6" open={!returning}>
@@ -156,6 +159,10 @@ export default function Home() {
           <TutorialButton variant="inline" />
         </div>
       </details>
+
+      <div className="mt-6">
+        <InstallPrompt quiet existingEvents={returning} />
+      </div>
 
       <p className="mt-6 text-center text-[13px] text-muted">Money moves outside the app, with no bank logins or payment processing</p>
     </PageShell>

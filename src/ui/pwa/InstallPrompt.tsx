@@ -7,9 +7,9 @@ import { useInstall } from "./InstallProvider";
 
 /**
  * Safari has no install API. Never imply that Web Share installs an app.
- * `quiet`: on the start screen, where "Start a split" is the main action; /new and /join still pause for installing first.
+ * `quiet`: keep installation secondary on Home.
  */
-export function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
+export function InstallPrompt({ quiet = false, existingEvents = false }: { quiet?: boolean; existingEvents?: boolean }) {
   const { device, canPrompt, install } = useInstall();
   const [expanded, setExpanded] = useState(false);
   const [result, setResult] = useState<string | null>(null);
@@ -24,6 +24,7 @@ export function InstallPrompt({ quiet = false }: { quiet?: boolean }) {
           <p className="mt-1 text-[15px] text-muted">Opens like an app and keeps your events in one place</p>
         </div>
       </div>
+      {existingEvents && <p className="mt-3 text-[15px] text-muted">Keep your recovery keys handy, since the home-screen app may not share your browser’s access</p>}
       <Button
         full
         variant={quiet ? "secondary" : "primary"}

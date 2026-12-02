@@ -1,4 +1,4 @@
-/** Exercise the Safari-first gate without claiming to automate Safari's OS sheet. */
+/** Exercise browser-first access without claiming to automate Safari's OS sheet. */
 import { expect, test } from "@playwright/test";
 
 const iphoneUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
@@ -10,17 +10,15 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("Safari guides install before joining and retains the shared code when continuing", async ({ page }) => {
+test("Safari offers browser-first joining and retains the shared code when continuing", async ({ page }) => {
   let joinWrites = 0;
   page.on("request", (request) => { if (request.url().endsWith("/api/events/join") && request.method() === "POST") joinWrites++; });
   await page.goto("/join#code=K7MPQ2XRTA");
-  await expect(page.getByLabel("Your shared join code")).toHaveText("K7MPQ2XRTA");
+  await expect(page.getByRole("button", { name: "Continue in this browser" })).toBeVisible();
+  await expect(page.getByText(/save your recovery key/)).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Install Hatian" })).toHaveCount(0);
   await expect(page.getByLabel("Your name in this group")).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe("");
-  await page.getByRole("button", { name: "Add to Home Screen", exact: true }).click();
-  await expect(page.getByText(/a website cannot open its Add to Home Screen confirmation/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy join code" })).toBeVisible();
-  await page.screenshot({ path: "test-results/screens/install-guide.png", fullPage: true, animations: "disabled" });
   expect(joinWrites).toBe(0);
   await page.getByRole("button", { name: "Continue in this browser" }).click();
   // The shared code answered the first question, so Join opens at the name, and Back shows the code kept
@@ -66,9 +64,12 @@ for (const outcome of ["accepted", "dismissed"] as const) test(`native install r
   await expect(installCard.getByRole("button", { name: "Install Hatian", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Join with a code" }).click();
   await expect(page.getByRole("heading", { name: "Join with a code" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue in this browser" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Install Hatian", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Install Hatian", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: outcome === "accepted" ? "Added! Open Hatian from your Home Screen" : "Installation was cancelled" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-prompt-calls", "1");
-  await expect(page.getByRole("button", { name: "Continue in this browser" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Join with a code/ })).toBeVisible();
   await context.close();
 });

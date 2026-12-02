@@ -49,7 +49,7 @@ test("complete hatian from create to Done on phones", async ({ browser }, testIn
   await mark.page.goto("/");
   await shot(mark.page, "01-home");
   await expectNoHorizontalScroll(mark.page);
-  await mark.page.getByRole("link", { name: "Start a split" }).click();
+  await mark.page.getByRole("link", { name: /^Split an itemized receipt/ }).click();
   await mark.page.getByLabel("What’s the occasion?").fill("Dinner sa Lucena");
   await mark.page.getByRole("button", { name: "Next", exact: true }).click();
   await mark.page.getByLabel("Your name in this group").fill("Mark");

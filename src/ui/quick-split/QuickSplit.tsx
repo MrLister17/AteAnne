@@ -13,7 +13,6 @@ import { ActionError, Button, Card, Field, Notice } from "../components/ui";
 import { actionErrorMessage, type View } from "../event/EventContext";
 import { toMinor } from "../format";
 import { InstallFirst } from "../pwa/InstallFirst";
-import { dismissTutorialPrompt } from "../tutorial/TutorialProvider";
 
 type EventChoice = { eventId: string; title: string; phase: string; cancelled: boolean };
 type Person = { id: string; name: string };
@@ -110,7 +109,7 @@ export function QuickSplit({ initialEvent }: { initialEvent: string }) {
     : [{ eventId, title: view?.event.title ?? "Selected event" }, ...choices];
 
   return (
-    <PageShell title="Quick split" back={locked ? null : eventId ? `/e/${eventId}` : "/"}>
+    <PageShell title={eventId ? "Quick split" : "Split one expense"} back={locked ? null : eventId ? `/e/${eventId}` : "/"}>
       {options.length > 0 && (
         <div className="mb-4">
           <Field label="Event">
@@ -247,12 +246,10 @@ function Composer({ view, line, setLine, lockEvent }: {
     try {
       if (view) {
         await api.post(`/api/events/${view.event.id}/quick-split`, payload);
-        dismissTutorialPrompt();
         router.replace(`/e/${view.event.id}`);
       } else {
         await api.post("/api/events/quick-split/session");
         const result = await api.post<Created>("/api/events/quick-split", payload);
-        dismissTutorialPrompt();
         setCreated(result);
       }
       return true;

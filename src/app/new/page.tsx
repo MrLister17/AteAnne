@@ -9,6 +9,7 @@ import { CURRENCIES } from "@/domain/money/Currency";
 import { CredentialReveal } from "@/ui/components/CredentialReveal";
 import { IntentPicker } from "@/ui/components/IntentPicker";
 import { InstallFirst } from "@/ui/pwa/InstallFirst";
+import { TutorialButton } from "@/ui/tutorial/TutorialProvider";
 import { StepProgress } from "@/ui/components/StepProgress";
 
 const STEPS = 3;
@@ -64,7 +65,7 @@ export default function NewEvent() {
   };
 
   return (
-    <PageShell title="Start a split" onBack={step > 0 ? goBack : undefined}>
+    <PageShell title="Split an itemized receipt" onBack={step > 0 ? goBack : undefined}>
       <InstallFirst>
         <form
           noValidate
@@ -145,6 +146,7 @@ export default function NewEvent() {
           {step === 2 && <p className="text-center text-[13px] text-muted">You’ll be the organizer, and events are deleted after 30 days</p>}
         </form>
       </InstallFirst>
+      <div className="mt-6"><TutorialButton variant="inline" /></div>
     </PageShell>
   );
 }
