@@ -6,6 +6,8 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
+- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history. [claimed: claude, 2026-12-13]
+
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
@@ -15,7 +17,6 @@ See open pull requests; each one's body names its claim.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
 - **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
 - **Quick split recovery key after an automatic retry:** today the person is told to make a new key in People. Any fix must never leave someone holding a key that no longer works.
-- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
 - **Several funders on one receipt** and pooled advances.
