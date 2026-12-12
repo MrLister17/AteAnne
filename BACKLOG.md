@@ -4,7 +4,6 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 ## In progress
 
-- **F2b Lazy Activity:** load the event's Activity list only when People → Activity opens, not with every refresh. [claimed: chatgpt, 2026-12-13] in #9.
 - **F2a Lighter event-screen refreshes:** answer unchanged event views with 304. [claimed: claude, 2026-12-12] in #7. ChatGPT also opened #6 for the same item, so keep one of them.
 - **Accessibility check on every main screen:** automated WCAG 2.2 AA check (axe) in the browser tests, and fix what it finds. [claimed: claude, 2026-12-12]
 
@@ -34,3 +33,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **Prisma `relationJoins` preview:** keep it, or remove it from `prisma/schema.prisma` (one line).
 - **Object storage** for private files (an S3-compatible bucket costs money).
 - **Web push notifications** need a push service and people's opt-in.
+
+## Completed this session
+
+- **F2b Lazy Activity** [claimed: chatgpt, 2026-12-13] in #9. Only the open sheet reads the latest 40 actions.
