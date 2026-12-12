@@ -71,14 +71,26 @@ export function formatMinor(minor: bigint, code: string): string {
 }
 
 /**
+ * Drop thousands separators, but only where they group whole digits in threes
+ * ("1,234,567.89" → "1234567.89"). Any other comma is kept so the amount fails
+ * to parse: "12,50" is a decimal comma (a phone keypad in another region), and
+ * reading it as 1,250 would charge someone a hundred times the price.
+ */
+export function stripGrouping(input: string): string {
+  return /^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(input) ? input.replace(/,/g, "") : input;
+}
+
+/**
  * Parse what a person typed ("1,397.5", "฿1397", "12000") into minor units.
- * At most `exponent` decimals; currency signs, codes and commas are ignored.
+ * At most `exponent` decimals; currency signs and codes are ignored, and so
+ * are commas that group thousands (any other comma makes the amount invalid).
  */
 export function parseMajor(input: string, code: string): bigint {
   const { exponent, symbol } = currencyInfo(code);
-  let cleaned = input.trim().replace(/,/g, "");
+  let cleaned = input.trim();
   if (cleaned.toUpperCase().startsWith(code)) cleaned = cleaned.slice(code.length).trim();
   if (cleaned.startsWith(symbol)) cleaned = cleaned.slice(symbol.length).trim();
+  cleaned = stripGrouping(cleaned);
   const pattern = exponent === 0 ? /^(\d{1,12})(?:\.0{1,2})?$/ : /^(\d{1,10})(?:\.(\d{1,2}))?$/;
   const match = pattern.exec(cleaned);
   if (!match) {
