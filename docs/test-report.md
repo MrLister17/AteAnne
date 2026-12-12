@@ -1,5 +1,10 @@
 # Test report
 
+## Build and test tooling updates, #18 (2026-12-13 Manila)
+
+- `npm audit` before: 11 findings (1 critical `cross-spawn`, 3 high in the Prisma CLI's `effect`, 7 moderate `minimatch`/`typescript-eslint`). After `npm audit fix` without `--force`: 3 high, all the same `effect` chain under `prisma`.
+- Only `package-lock.json` changed. Lint (no errors), typecheck, 378 unit tests, 140 integration tests and the production build passed.
+
 ## Appearance (Match my phone, Light or Dark), D75 (2026-12-13 Manila)
 
 Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), Next 16.4.6, React 19.3.1, Chromium through Playwright 1.63.0, branch `claude/theme-colour`. No production data was touched.
