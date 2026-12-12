@@ -1,5 +1,11 @@
 # Test report
 
+## Denied refresh (2026-12-13 Manila)
+
+- Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
+- iPhone 15 and Android 360 px checks cover that real local 401 and intercepted 403/404 responses, including restoring an identical answer after access returns. Offline and server-error cases still pass.
+- With #9, #11 and Claude’s #10: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 105 Chromium tests passed. No production session or record was touched.
+
 ## Actor write budget, F4 (2026-12-13 Manila)
 
 - Local production build with limits on: one synthetic user created an event, then edited their name 121 times. Before: 121 successful edits in 1.7 s. After: 119 successful edits and two 429s, with the event still readable. No live writes.

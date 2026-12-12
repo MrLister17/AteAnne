@@ -39,5 +39,6 @@ See open pull requests; each one's body names its claim.
 
 ## Completed this session
 
+- **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13] in #12. A denied event refresh hides the previous event and its sheets.
 - **F4 Coarse write limit** [claimed: chatgpt, 2026-12-13] in #11. One 120/min budget across events, sessions and guests per real actor.
 - **F2b Lazy Activity** [claimed: chatgpt, 2026-12-13] in #9. Only the open sheet reads the latest 40 actions.

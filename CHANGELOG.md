@@ -10,6 +10,10 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Hide private event details after a denied refresh (2026-12-13 Manila, #12)
+
+- If a refresh says the session or access is gone, the phone now clears the event and the open person sheet. Network interruptions still keep the last view with a warning.
+
 ### Limit repeated changes across events (2026-12-13 Manila, #11)
 
 - Actions by the same account now share a 120-request, one-minute write limit, including actions on behalf of guests. A blocked write returns 429 with the wait time. Checks for particular actions still apply, and reads remain available.
