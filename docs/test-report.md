@@ -21,6 +21,12 @@ After merging main (#9, #11, #12, #13, #16, #17, #20) into the branch: lint (no 
 - **Mutation check.** With the recipient guard and the blocker list switched off by hand, 5 of the 18 integration tests failed; both were restored and the file passed again.
 - **Browser (`deactivate.spec.ts`).** An admin sees Deactivate only for a guest; the organizer first sees what's waiting (unfinished claims), then the confirmation with its checkbox, then **Inactive** in People and the line in Activity. The deactivated person's open page shows "You can’t open this event here" on its next refresh and after reloading, and the receipt they claimed from shows as locked to the organizer with no Edit, Correct or Delete. Touch targets of 44 px or more, no sideways scrolling, and axe (WCAG 2.2 AA tags) in light and dark mode for both sheet states.
 
+
+## Build and test tooling updates, #18 (2026-12-13 Manila)
+
+- `npm audit` before: 11 findings (1 critical `cross-spawn`, 3 high in the Prisma CLI's `effect`, 7 moderate `minimatch`/`typescript-eslint`). After `npm audit fix` without `--force`: 3 high, all the same `effect` chain under `prisma`.
+- Only `package-lock.json` changed. Lint (no errors), typecheck, 378 unit tests, 140 integration tests and the production build passed.
+
 ## Appearance (Match my phone, Light or Dark), D75 (2026-12-13 Manila)
 
 Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), Next 16.4.6, React 19.3.1, Chromium through Playwright 1.63.0, branch `claude/theme-colour`. No production data was touched.
