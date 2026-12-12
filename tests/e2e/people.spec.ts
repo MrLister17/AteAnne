@@ -76,7 +76,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(profile).toHaveCount(0);
     await expect(profileRow).toBeFocused();
 
-    const memberRow = page.getByRole("button", { name: "View Juan", exact: true });
+    const memberRow = page.getByRole("button", { name: /^View Juan\b/ });
     await memberRow.click();
     const member = page.getByRole("dialog", { name: "Juan", exact: true });
     await expect(member.getByRole("button", { name: "Remove admin", exact: true })).toBeVisible();
@@ -117,12 +117,12 @@ test("People exposes management controls only to the appropriate roles", async (
   await group.open(participant);
   await expect(participant.getByRole("button", { name: "Add someone without a phone", exact: true })).toHaveCount(0);
   await expect(participant.getByRole("button", { name: "Event settings", exact: true })).toHaveCount(0);
-  await participant.getByRole("button", { name: "View Juan", exact: true }).click();
+  await participant.getByRole("button", { name: /^View Juan\b/ }).click();
   const member = participant.getByRole("dialog", { name: "Juan", exact: true });
   await expect(member.getByRole("button", { name: /admin/i })).toHaveCount(0);
   await expect(member.getByRole("button", { name: /Reissue access/ })).toHaveCount(0);
   await member.getByRole("button", { name: "Close", exact: true }).click();
-  await participant.getByRole("button", { name: "View Lola", exact: true }).click();
+  await participant.getByRole("button", { name: /^View Lola\b/ }).click();
   const guest = participant.getByRole("dialog", { name: "Lola", exact: true });
   await expect(guest.getByRole("button", { name: "Act for them", exact: true })).toHaveCount(0);
   await expect(guest.getByRole("button", { name: /Give them access/ })).toHaveCount(0);
@@ -133,12 +133,12 @@ test("People exposes management controls only to the appropriate roles", async (
   await group.open(admin);
   await expect(admin.getByRole("button", { name: "Add someone without a phone", exact: true })).toBeVisible();
   await expect(admin.getByRole("button", { name: "Event settings", exact: true })).toHaveCount(0);
-  await admin.getByRole("button", { name: "View Lola", exact: true }).click();
+  await admin.getByRole("button", { name: /^View Lola\b/ }).click();
   const adminGuest = admin.getByRole("dialog", { name: "Lola", exact: true });
   await expect(adminGuest.getByRole("button", { name: "Act for them", exact: true })).toBeVisible();
   await expect(adminGuest.getByRole("button", { name: /Give them access/ })).toBeVisible();
   await adminGuest.getByRole("button", { name: "Close", exact: true }).click();
-  await admin.getByRole("button", { name: "View Paolo", exact: true }).click();
+  await admin.getByRole("button", { name: /^View Paolo\b/ }).click();
   const adminMember = admin.getByRole("dialog", { name: "Paolo", exact: true });
   await expect(adminMember.getByRole("button", { name: /Reissue access/ })).toHaveCount(0);
   await expect(adminMember.getByRole("button", { name: "Make admin", exact: true })).toHaveCount(0);
@@ -184,7 +184,7 @@ test("People wraps a long display name in the overview and profile", async ({ br
     expect(changed.ok()).toBe(true);
     const page = group.organizer.page;
     await group.open(page);
-    await expect(page.getByRole("button", { name: `View ${displayName}`, exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^View ${displayName}\\b`) })).toBeVisible();
     await checkMobileControls(page);
     await page.getByRole("button", { name: "Your profile & access", exact: true }).click();
     const profile = page.getByRole("dialog", { name: "Your profile & access", exact: true });
@@ -211,7 +211,7 @@ test("a late recovery-key response does not reopen a closed People sheet", async
       await route.fulfill({ response });
     });
     await group.open(page);
-    const memberRow = page.getByRole("button", { name: "View Juan", exact: true });
+    const memberRow = page.getByRole("button", { name: /^View Juan\b/ });
     await memberRow.click();
     await page.getByRole("button", { name: "Reissue access for Juan", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Reissue access for Juan", exact: true });
