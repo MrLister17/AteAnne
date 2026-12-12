@@ -1,5 +1,11 @@
 # Test report
 
+## Actor write budget, F4 (2026-12-13 Manila)
+
+- Local production build with limits on: one synthetic user created an event, then edited their name 121 times. Before: 121 successful edits in 1.7 s. After: 119 successful edits and two 429s, with the event still readable. No live writes.
+- Integration cases cover concurrent requests at the threshold, guest and session sharing, separate people, reset, Retry-After, read availability and one charge per request.
+- Reference, lint, types, 376 unit and 139 integration tests, the production build and 95 Chromium cases (iPhone 15 and 360 px Android) passed. An earlier Android polling assertion timed out on the original base with rate limits disabled; all 93 browser cases passed unchanged on a full rerun.
+
 ## On-demand Activity, F2b (2026-12-13 Manila)
 
 - Node 22.24, PostgreSQL 16.16, local production build, synthetic data. Reference, lint and typecheck passed. 376 unit tests, 137 integration tests, the production build and 95 Chromium browser cases (iPhone 15 emulation and 360 px Android) passed.

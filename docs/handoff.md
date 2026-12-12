@@ -1,6 +1,10 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72b)_
+_Last updated: 2026-12-13 Manila (D72c)_
+
+## Actor write budget (D72c)
+
+- `route.ts` counts actor-bound mutations once. Keep admission outside transactions. Anonymous join and recovery guesses still use their IP budgets before creating an identity. Observe real 429s before tuning limits.
 
 ## People → Activity (D72b)
 

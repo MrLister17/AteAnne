@@ -10,7 +10,6 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
-- **F4 Coarse write limit:** a per-actor write limit across all write routes.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
@@ -36,4 +35,5 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 ## Completed this session
 
+- **F4 Coarse write limit** [claimed: chatgpt, 2026-12-13] in #11. One 120/min budget across events, sessions and guests per real actor.
 - **F2b Lazy Activity** [claimed: chatgpt, 2026-12-13] in #9. Only the open sheet reads the latest 40 actions.
