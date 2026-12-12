@@ -1,5 +1,23 @@
 # Test report
 
+## Giving money back, F8 (2026-12-13 Manila)
+
+- The correction browser test starts with a confirmed PHP 50.00, corrects the dinner, checks “Give back” on Home and Pay and verifies that the original payment is still in history. A PHP 10.00 pending return hides the QR action and shows the sent amount. After confirmation the app shows only PHP 40.00 left.
+- Pure tests cover direct returns, cash and routed transfers, previous returns, mixed debt and the pause while cash is unresolved. Synthetic data only, not a pilot user study.
+- Reference, lint, types, 378 unit tests, 139 integration tests, production build and 105 Chromium tests at both phone sizes passed.
+
+## Denied refresh (2026-12-13 Manila)
+
+- Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
+- iPhone 15 and Android 360 px checks cover that real local 401 and intercepted 403/404 responses, including restoring an identical answer after access returns. Offline and server-error cases still pass.
+- With #9, #11 and Claude’s #10: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 105 Chromium tests passed. No production session or record was touched.
+
+## Actor write budget, F4 (2026-12-13 Manila)
+
+- Local production build with limits on: one synthetic user created an event, then edited their name 121 times. Before: 121 successful edits in 1.7 s. After: 119 successful edits and two 429s, with the event still readable. No live writes.
+- Integration cases cover concurrent requests at the threshold, guest and session sharing, separate people, reset, Retry-After, read availability and one charge per request.
+- Reference, lint, types, 376 unit and 139 integration tests, the production build and 95 Chromium cases (iPhone 15 and 360 px Android) passed. An earlier Android polling assertion timed out on the original base with rate limits disabled; all 93 browser cases passed unchanged on a full rerun.
+
 ## On-demand Activity, F2b (2026-12-13 Manila)
 
 - Node 22.24, PostgreSQL 16.16, local production build, synthetic data. Reference, lint and typecheck passed. 376 unit tests, 137 integration tests, the production build and 95 Chromium browser cases (iPhone 15 emulation and 360 px Android) passed.
@@ -694,3 +712,9 @@ Run with `npx tsx scripts/try-scan.ts <image>` against Groq's API with the owner
 - Restore rehearsal used dev data without snapshots or images.
 - Screen-reader walkthrough (labels and roles are tested automatically; no VoiceOver/TalkBack session).
 - Any real-world payments, research or pilot outcomes: none have happened.
+
+## Accessibility check (D74, 2026-12-13 Manila)
+
+- Local Chromium, production build, isolated test database: the new accessibility spec passed in light and dark mode (4 tests). Its first run found one problem, roster rows whose names left out their visible text, now fixed.
+- Full browser suite after the fix: 96 passed (94 before plus the new spec in two modes). Lint and types clean.
+- axe-core checks what can be measured automatically. It doesn't replace trying the app with VoiceOver on a real iPhone.

@@ -74,7 +74,7 @@ export function taskLine(task: TaskView, name: (id: string) => string, ccy = "PH
     case "shareDetails":
       return "Share how to get paid (cash or QR)";
     case "pay":
-      return `Pay ${name(task.toId)} ${money(task.amount, ccy)}`;
+      return task.returning ? `Give back ${money(task.amount, ccy)} to ${name(task.toId)}` : `Pay ${name(task.toId)} ${money(task.amount, ccy)}`;
     case "confirmCash":
       return `Confirm ${cashAmount(task, ccy)} from ${name(task.fromId)}`;
     case "sortOutCash":
@@ -122,7 +122,7 @@ export function waitingSentence(w: WaitingView, name: (id: string) => string, cc
       case "sortOutCash":
         return `Waiting for ${who} to sort out a payment`;
       case "pay":
-        return `Waiting for ${who} to pay ${name(only.task.toId)}`;
+        return only.task.returning ? `Waiting for ${who} to give money back to ${name(only.task.toId)}` : `Waiting for ${who} to pay ${name(only.task.toId)}`;
       default:
         return `Waiting for ${who}`;
     }

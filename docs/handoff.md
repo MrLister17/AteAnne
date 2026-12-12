@@ -1,6 +1,18 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72b)_
+_Last updated: 2026-12-13 Manila (D72e)_
+
+## Return wording (D72e)
+
+- “Give back” is a display hint on an existing transfer, not a different payment type. Wait for confirmation before following up on a partial return. Keep the original payment history and verify the language with a group.
+
+## Denied refresh (D72d)
+
+- Opening an event, losing access, then refreshing must not leave its balances visible. A transient error can still show the previous authorized view with a warning. This is not a promise of instant revocation while the phone is offline.
+
+## Actor write budget (D72c)
+
+- `route.ts` counts actor-bound mutations once. Keep admission outside transactions. Anonymous join and recovery guesses still use their IP budgets before creating an identity. Observe real 429s before tuning limits.
 
 ## People → Activity (D72b)
 

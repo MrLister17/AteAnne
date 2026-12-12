@@ -20,6 +20,26 @@ export class CorrectionLedger {
     return remaining;
   }
 
+  /**
+   * Wording only: the entire transfer has to be covered by money previously
+   * confirmed in the other direction. Mixed debts, cash advances and payments
+   * routed to a third person must not look like a refund from that person.
+   */
+  isReturn(
+    edge: ConfirmedTransfer,
+    raw: ReadonlyMap<string, bigint>,
+    carried: readonly (ConfirmedTransfer & { source: "edge" | "cash" })[],
+  ): boolean {
+    if ((raw.get(edge.from) ?? -1n) < 0n || (raw.get(edge.to) ?? 1n) > 0n) return false;
+    let back = 0n;
+    for (const payment of carried) {
+      if (payment.source === "cash" && [payment.from, payment.to].some((id) => id === edge.from || id === edge.to)) return false;
+      if (payment.from === edge.to && payment.to === edge.from) back += payment.amount;
+      if (payment.from === edge.from && payment.to === edge.to) back -= payment.amount;
+    }
+    return edge.amount > 0n && back >= edge.amount;
+  }
+
   plan(balances: ReadonlyArray<readonly [string, bigint]>, transfers: readonly ConfirmedTransfer[]) {
     return new SettlementPlanner().plan([...this.remaining(balances, transfers)]);
   }

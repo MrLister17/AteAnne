@@ -191,3 +191,31 @@ test("polling: one request when you come back, none at all once the hatian is Do
   expect(gets).toBe(0);
   await ctx.close();
 });
+
+for (const status of [401, 403, 404]) {
+  test(`refresh: a ${status} hides the previous event instead of keeping an offline copy`, async ({ browser }, testInfo) => {
+    const ctx = await phone(browser, testInfo.project.use as object);
+    try {
+      const { eventId } = await eventWithReceipt(ctx);
+      const page = await ctx.newPage();
+      await page.goto(`/e/${eventId}`);
+      const heading = page.getByRole("heading", { name: "Feedback test" });
+      await expect(heading).toBeVisible();
+      if (status === 401) await ctx.clearCookies();
+      else await page.route(`**/api/events/${eventId}`, (route) => route.fulfill({ status, json: {} }));
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(page.getByRole("heading", { name: "You can’t open this event here" })).toBeVisible();
+      await expect(heading).toHaveCount(0);
+      await expect(page.getByTestId("stale-banner")).toHaveCount(0);
+      await expect(page.getByText("Couldn’t refresh, check your connection")).toHaveCount(0);
+      if (status !== 401) {
+        // An identical response after access returns must be rendered again.
+        await page.unroute(`**/api/events/${eventId}`);
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await expect(heading).toBeVisible();
+      }
+    } finally {
+      await ctx.close();
+    }
+  });
+}
