@@ -299,6 +299,35 @@ describe("paying at once", () => {
   });
 });
 
+describe("correcting the bill while someone pays", () => {
+  it("a correction racing a payment report: either the report blocks the correction or the report is refused, never both through", async () => {
+    for (let round = 0; round < 4; round++) {
+      await resetDb(db);
+      const t = await frozenPair();
+      const v = await version(app, t.eventId, t.Ben.actorId);
+      // A confirmed partial payment first: the correction must carry it.
+      const paid = await app.payments.report(t.Ana.actorId, t.edgeId, { amount: "10000", method: "CASH", idempotencyKey: `paid-first-${round}` });
+      await app.payments.verify(t.Ben.actorId, paid.reportId);
+      // Odd rounds give the report a head start so both orders get exercised.
+      const head = round % 2 ? new Promise((resolve) => setTimeout(resolve, 40)) : Promise.resolve();
+      const correction = head.then(() => app.events.transition(t.Ben.actorId, t.eventId, { target: "COLLECTING", expectedFinancialVersion: v, reason: "Wrong total" }));
+      const report = app.payments.report(t.Ana.actorId, t.edgeId, { amount: "20000", method: "CASH", idempotencyKey: `race-correct-${round}` });
+      const res = await together<unknown>([correction, report]);
+      expect(res.ok.length, `round ${round}`).toBe(1);
+      const after = await app.queries.view(t.Ben.actorId, t.eventId);
+      if (after.event.phase === "COLLECTING") {
+        expect(res.errors.map((e) => e.code)).toEqual(["wrong_phase"]);
+        expect(await db.paymentReport.count({ where: { edgeId: t.edgeId } })).toBe(1);
+        // The confirmed PHP 100 is still counted: Ana now owes PHP 400 on the live split.
+        expect(after.calculation.ok && after.calculation.positions.find((p) => p.memberId === t.Ana.memberId)!.remaining).toBe("-40000");
+      } else {
+        expect(res.errors.map((e) => e.code)).toEqual(["correction_blocked"]);
+        expect(after.settlement!.edges[0]).toMatchObject({ verified: "10000", pending: "20000" });
+      }
+    }
+  });
+});
+
 describe("saving a receipt twice", () => {
   const body = (payerMemberId: string) => ({
     label: "Jollibee", payerMemberId, payable: "45000",
