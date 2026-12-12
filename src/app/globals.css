@@ -12,15 +12,21 @@
   --muted: #6b6475;
   --line: #e7dfd5;
   --line-strong: #d3c8ba;
-  --receive-ink: #ffffff;
+  /* Form field and switch outlines: 3:1 against the surface (WCAG 1.4.11). */
+  --field-line: #8f8578;
   --violet: #5b3fd0;
   --violet-ink: #ffffff;
   --violet-soft: #eee9ff;
   --coral: #d9573e;
+  /* Coral as text or behind white text: the brand coral is too light for small text (3.7:1), this one is 4.6:1+. */
+  --coral-ink: #b8452e;
+  --on-coral: #ffffff;
   --coral-soft: #fde9e4;
   --receive: #17703f;
+  --receive-ink: #ffffff;
   --receive-soft: #e3f4ea;
   --pay: #b3261e;
+  --pay-ink: #ffffff;
   --pay-soft: #fbe6e4;
   --warn: #8a5a00;
   --warn-soft: #fff3d6;
@@ -32,6 +38,7 @@
   color-scheme: light;
 }
 
+/* Dark tokens: one list, used by the system setting and by an explicit data-theme="dark" (keep both in step). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #15121b;
@@ -40,18 +47,20 @@
     --ink: #f3eef7;
     --muted: #aaa2b5;
     --line: #362f41;
-  --line-strong: #4a4159;
-  --receive-ink: #0f2219;
     --line-strong: #4a4159;
-    --receive-ink: #0f2219;
+    --field-line: #7a6f8c;
     --violet: #a594ff;
     --violet-ink: #15121b;
     --violet-soft: #2c2547;
     --coral: #ff8e77;
+    --coral-ink: #ff8e77;
+    --on-coral: #15121b;
     --coral-soft: #3a2420;
     --receive: #62d69c;
+    --receive-ink: #0f2219;
     --receive-soft: #183224;
     --pay: #ff8a80;
+    --pay-ink: #1f0f0e;
     --pay-soft: #3a1d1b;
     --warn: #ffd27a;
     --warn-soft: #3a2f16;
@@ -68,19 +77,24 @@
   --muted: #aaa2b5;
   --line: #362f41;
   --line-strong: #4a4159;
-  --receive-ink: #0f2219;
+  --field-line: #7a6f8c;
   --violet: #a594ff;
   --violet-ink: #15121b;
   --violet-soft: #2c2547;
   --coral: #ff8e77;
+  --coral-ink: #ff8e77;
+  --on-coral: #15121b;
   --coral-soft: #3a2420;
   --receive: #62d69c;
+  --receive-ink: #0f2219;
   --receive-soft: #183224;
   --pay: #ff8a80;
+  --pay-ink: #1f0f0e;
   --pay-soft: #3a1d1b;
   --warn: #ffd27a;
   --warn-soft: #3a2f16;
   --focus: #c3b8ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
   color-scheme: dark;
 }
 
@@ -91,14 +105,20 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-field-line: var(--field-line);
   --color-violet: var(--violet);
   --color-violet-ink: var(--violet-ink);
   --color-violet-soft: var(--violet-soft);
   --color-coral: var(--coral);
+  --color-coral-ink: var(--coral-ink);
+  --color-on-coral: var(--on-coral);
   --color-coral-soft: var(--coral-soft);
   --color-receive: var(--receive);
+  --color-receive-ink: var(--receive-ink);
   --color-receive-soft: var(--receive-soft);
   --color-pay: var(--pay);
+  --color-pay-ink: var(--pay-ink);
   --color-pay-soft: var(--pay-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
@@ -119,6 +139,13 @@ body {
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  /* A long name or receipt label with no spaces wraps inside its box instead of running off the screen. */
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: var(--violet-soft);
+  color: var(--ink);
 }
 
 /* iOS zooms into inputs smaller than 16px — keep every control at 16px+. */
@@ -131,9 +158,9 @@ button {
 }
 
 :focus-visible {
+  /* The outline follows each element's own corners, so a focused card or pill keeps its shape. */
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 10px;
 }
 
 .tnum {
@@ -164,10 +191,19 @@ button {
   width: 100%;
   min-height: 48px;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   background: var(--surface);
   color: var(--ink);
   padding: 10px 14px;
+}
+.field::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.field:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
 }
 /* ---- Buttons: one system for the whole app --------------------------------
    .btn + one of: -primary (the main action on a screen, one per view),
@@ -364,7 +400,8 @@ button {
 .field:focus {
   border-color: var(--violet);
   outline: none;
-  box-shadow: 0 0 0 3px var(--violet-soft);
+  /* 2px of violet (border + 1px ring) reads as focus in both themes; the soft halo is extra. */
+  box-shadow: 0 0 0 1px var(--violet), 0 0 0 4px var(--violet-soft);
 }
 .field[aria-invalid="true"] {
   border-color: var(--pay);

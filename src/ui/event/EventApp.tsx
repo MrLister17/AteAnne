@@ -436,7 +436,7 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
         </div>
       )}
       {view.actingFor && (
-        <div className="bg-coral text-white dark:text-black" role="status" data-testid="acting-banner">
+        <div className="bg-coral-ink text-on-coral" role="status" data-testid="acting-banner">
           <div className="mx-auto flex max-w-[520px] items-center gap-2 px-3 py-1.5">
             <Icon name="users" size={20} className="shrink-0" />
             <p className="min-w-0 flex-1 text-[14px] leading-tight">

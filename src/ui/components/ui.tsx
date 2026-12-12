@@ -181,12 +181,12 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "viol
     receive: "bg-receive-soft text-receive",
     pay: "bg-pay-soft text-pay",
     warn: "bg-warn-soft text-warn",
-    coral: "bg-coral-soft text-coral",
+    coral: "bg-coral-soft text-coral-ink",
   };
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${tones[tone]}`}>{children}</span>;
 }
 
-const AVATAR_TONES = ["bg-violet-soft text-violet", "bg-coral-soft text-coral", "bg-receive-soft text-receive", "bg-warn-soft text-warn"];
+const AVATAR_TONES = ["bg-violet-soft text-violet", "bg-coral-soft text-coral-ink", "bg-receive-soft text-receive", "bg-warn-soft text-warn"];
 
 export function Avatar({ name, seq = 0, size = 36 }: { name: string; seq?: number; size?: number }) {
   return (
@@ -493,7 +493,7 @@ function ToastView({ toast: t, onDismiss }: { toast: Toast; onDismiss: () => voi
   return (
     <div
       onClick={onDismiss}
-      className={`pointer-events-auto flex max-w-[480px] items-start gap-2.5 rounded-2xl px-4 py-3 text-[15px] font-medium shadow-lg ${t.tone === "error" ? "animate-shake bg-pay text-white dark:text-black" : "animate-sheet bg-ink text-bg"}`}
+      className={`pointer-events-auto flex max-w-[480px] items-start gap-2.5 rounded-2xl px-4 py-3 text-[15px] font-medium shadow-lg ${t.tone === "error" ? "animate-shake bg-pay text-pay-ink" : "animate-sheet bg-ink text-bg"}`}
     >
       <Icon name={t.tone === "error" ? "alert" : "check"} size={20} className="mt-px shrink-0" />
       <span>{t.text}</span>
