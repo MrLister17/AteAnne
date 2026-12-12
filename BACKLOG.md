@@ -24,6 +24,10 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **Several funders on one receipt** and pooled advances.
 - **iOS splash screens** (`apple-touch-startup-image`) per device size.
 
+## Privacy follow-up
+
+- **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13]. Confirmed a 401 leaves the existing event visible. Keep transient failures distinct.
+
 ## Waiting on pilot data
 
 - **Per-IP limits:** people on the same mobile carrier can share an address; watch for 429 answers in the pilot before changing limits.
