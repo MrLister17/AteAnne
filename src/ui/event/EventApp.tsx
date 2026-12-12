@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STEPS, stepOf, type Phase } from "@/domain/event/PhaseMachine";
 import { api, ApiError } from "../api";
@@ -9,15 +10,32 @@ import { Badge, Button, Spinner, ToastProvider, useToast } from "../components/u
 import { EventContext, FocusTarget, TabId, View, useEvent, viewCurrencies } from "./EventContext";
 import { signed } from "../format";
 import { OverviewTab } from "./OverviewTab";
-import { ReceiptsTab } from "./ReceiptsTab";
-import { ClaimTab } from "./ClaimTab";
-import { MoneyTab } from "./MoneyTab";
-import { PeopleTab } from "./PeopleTab";
 import { TutorialButton } from "../tutorial/TutorialProvider";
-import { PersonScreen } from "./PersonScreen";
 import { everyoneAnswered } from "./todo";
 import { tabForNext } from "./next";
 import { startPolling } from "../net/poll";
+
+/*
+ * Home is in the first download; the other tabs and the person sheet load on
+ * their own (about half the event screen's code), and are fetched in the
+ * background right after the event shows, so switching tabs stays instant.
+ */
+const loadReceipts = () => import("./ReceiptsTab").then((m) => m.ReceiptsTab);
+const loadClaim = () => import("./ClaimTab").then((m) => m.ClaimTab);
+const loadMoney = () => import("./MoneyTab").then((m) => m.MoneyTab);
+const loadPeople = () => import("./PeopleTab").then((m) => m.PeopleTab);
+const loadPerson = () => import("./PersonScreen").then((m) => m.PersonScreen);
+const TabLoading = () => (
+  <div className="space-y-3 pt-1" aria-busy="true" aria-hidden>
+    <span className="skeleton block h-28 rounded-2xl" />
+    <span className="skeleton block h-40 rounded-2xl" />
+  </div>
+);
+const ReceiptsTab = dynamic(loadReceipts, { loading: TabLoading });
+const ClaimTab = dynamic(loadClaim, { loading: TabLoading });
+const MoneyTab = dynamic(loadMoney, { loading: TabLoading });
+const PeopleTab = dynamic(loadPeople, { loading: TabLoading });
+const PersonScreen = dynamic(loadPerson);
 
 /** Increments per view request, so a slow older reply never overwrites a newer one (e.g. after switching who you act for). */
 let viewRequestSeq = 0;
@@ -262,6 +280,16 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => (view ? { view, reload, setTab, goTo, focus, actAs, showPerson: setPersonFor, viewCurrency, setViewCurrency } : null),
     [view, reload, setTab, goTo, focus, actAs, viewCurrency, setViewCurrency],
   );
+
+  // Once the event shows, fetch the other tabs' code in the background (failures are retried when a tab opens).
+  const shownOnce = ctx !== null;
+  useEffect(() => {
+    if (!shownOnce) return;
+    const t = setTimeout(() => {
+      for (const load of [loadReceipts, loadClaim, loadMoney, loadPeople, loadPerson]) load().catch(() => undefined);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [shownOnce]);
 
   // Tell people when the group moved on, e.g. the bill froze because the last person finished.
   const toast = useToast();
