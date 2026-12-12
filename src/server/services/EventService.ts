@@ -55,7 +55,7 @@ export class EventService extends BaseService {
 
   async create(actorId: string, input: z.input<typeof createEventSchema>): Promise<Credentials & { joinCode: string }> {
     const data = createEventSchema.parse(input);
-    const { credentials } = await this.db.$transaction((tx) => this.createInTransaction(tx, actorId, data));
+    const { credentials } = await this.transaction((tx) => this.createInTransaction(tx, actorId, data));
     return credentials;
   }
 
@@ -98,7 +98,7 @@ export class EventService extends BaseService {
     await this.limiter.hit(RATE_RULES.joinsPerEvent, event.id);
     const actorId = typeof actor === "string" ? actor : await actor();
 
-    return this.db.$transaction(async (tx) => {
+    return this.transaction(async (tx) => {
       await this.repo.lock(tx, event.id);
       const fresh = await tx.event.findUniqueOrThrow({ where: { id: event.id }, include: { members: true } });
       const existing = fresh.members.find((m) => m.actorId === actorId);
@@ -309,7 +309,7 @@ export class EventService extends BaseService {
     const candidates = await this.db.event.findMany({ where: { phase: "COLLECTING", cancelled: false, rosterLockedAt: { not: null }, snapshots: { none: {} } }, select: { id: true } });
     let frozen = 0;
     for (const { id } of candidates) {
-      const phase = await this.db.$transaction(async (tx) => {
+      const phase = await this.transaction(async (tx) => {
         await this.repo.lock(tx, id);
         return this.advanceIfReady(tx, id);
       });
@@ -327,7 +327,7 @@ export class EventService extends BaseService {
     const candidates = await this.db.event.findMany({ where: { phase: "SETTLING" }, select: { id: true } });
     let closed = 0;
     for (const { id } of candidates) {
-      const did = await this.db.$transaction(async (tx) => {
+      const did = await this.transaction(async (tx) => {
         await this.repo.lock(tx, id);
         const agg = await this.repo.load(tx, id);
         const last = agg.lastSettlementActivity();

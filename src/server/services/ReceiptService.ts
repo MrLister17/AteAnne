@@ -127,7 +127,7 @@ export class ReceiptService extends BaseService {
     const request = { actorId, scope: NEW_EVENT_SCOPE, key: idempotencyKey };
     const fingerprint = this.quickFingerprint(fields, { title, displayName, guestNames, payerIndex, participantIndexes: [...participantIndexes].sort((a, b) => a - b) });
     this.checkPurchaseDay(fields.purchasedOn);
-    return this.db.$transaction(async (tx) => {
+    return this.transaction(async (tx) => {
       // The first write has no event row yet. Serialize new saves for this browser.
       const actors = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Actor" WHERE "id" = ${actorId} FOR UPDATE`;
       if (!actors.length) throw new NotFoundError("Browser session not found");
@@ -147,7 +147,7 @@ export class ReceiptService extends BaseService {
       const receiptId = await this.writeNewReceipt(tx, agg, agg.memberForActor(actorId), data, true);
       await tx.quickSplitSave.create({ data: { ...request, eventId, receiptId, fingerprint } });
       return { ...credentials, receiptId, replayed: false };
-    }, { timeout: 20_000, maxWait: 10_000 });
+    });
   }
 
   private quickReceipt(fields: QuickSplitFields, payerMemberId: string, participantMemberIds: string[]): ReceiptPayload {
