@@ -4,7 +4,7 @@
 
 - Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
 - iPhone 15 and Android 360 px checks cover that real local 401 and intercepted 403/404 responses, including restoring an identical answer after access returns. Offline and server-error cases still pass.
-- With #9 and #11: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 101 Chromium tests passed. No production session or record was touched.
+- With #9, #11 and Claude’s #10: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 105 Chromium tests passed. No production session or record was touched.
 
 ## Actor write budget, F4 (2026-12-13 Manila)
 
@@ -706,3 +706,9 @@ Run with `npx tsx scripts/try-scan.ts <image>` against Groq's API with the owner
 - Restore rehearsal used dev data without snapshots or images.
 - Screen-reader walkthrough (labels and roles are tested automatically; no VoiceOver/TalkBack session).
 - Any real-world payments, research or pilot outcomes: none have happened.
+
+## Accessibility check (D74, 2026-12-13 Manila)
+
+- Local Chromium, production build, isolated test database: the new accessibility spec passed in light and dark mode (4 tests). Its first run found one problem, roster rows whose names left out their visible text, now fixed.
+- Full browser suite after the fix: 96 passed (94 before plus the new spec in two modes). Lint and types clean.
+- axe-core checks what can be measured automatically. It doesn't replace trying the app with VoiceOver on a real iPhone.

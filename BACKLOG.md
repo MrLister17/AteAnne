@@ -4,8 +4,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 ## In progress
 
-- **F2a Lighter event-screen refreshes:** answer unchanged event views with 304. [claimed: claude, 2026-12-12] in #7. ChatGPT also opened #6 for the same item, so keep one of them.
-- **Accessibility check on every main screen:** automated WCAG 2.2 AA check (axe) in the browser tests, and fix what it finds. [claimed: claude, 2026-12-12]
+See open pull requests; each one's body names its claim.
 
 ## Ready to take
 
@@ -21,6 +20,11 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
 - **Several funders on one receipt** and pooled advances.
 - **iOS splash screens** (`apple-touch-startup-image`) per device size.
+
+## Done
+
+- **F2a Lighter event-screen refreshes:** unchanged event views answer 304 (#7, D73).
+- **Accessibility check on every main screen:** axe WCAG 2.2 A/AA in the browser tests, light and dark (#10, D74).
 
 ## Waiting on pilot data
 
