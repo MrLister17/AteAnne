@@ -9,9 +9,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 ## Ready to take
 
-- **F2b Lazy Activity:** load the event's Activity list only when People → Activity opens, not with every refresh.
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
-- **F4 Coarse write limit:** a per-actor write limit across all write routes.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
@@ -24,10 +22,6 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **Several funders on one receipt** and pooled advances.
 - **iOS splash screens** (`apple-touch-startup-image`) per device size.
 
-## Privacy follow-up
-
-- **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13]. Confirmed a 401 leaves the existing event visible. Keep transient failures distinct.
-
 ## Waiting on pilot data
 
 - **Per-IP limits:** people on the same mobile carrier can share an address; watch for 429 answers in the pilot before changing limits.
@@ -38,3 +32,9 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **Prisma `relationJoins` preview:** keep it, or remove it from `prisma/schema.prisma` (one line).
 - **Object storage** for private files (an S3-compatible bucket costs money).
 - **Web push notifications** need a push service and people's opt-in.
+
+## Completed this session
+
+- **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13] in #12. A denied event refresh hides the previous event and its sheets.
+- **F4 Coarse write limit** [claimed: chatgpt, 2026-12-13] in #11. One 120/min budget across events, sessions and guests per real actor.
+- **F2b Lazy Activity** [claimed: chatgpt, 2026-12-13] in #9. Only the open sheet reads the latest 40 actions.

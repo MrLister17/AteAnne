@@ -82,7 +82,7 @@ describe("Add & claim", () => {
     // Mark isn't the payer, so Juan's funding confirmation is now stale and Juan must re-confirm.
     const after = await app.queries.view(P().Juan.actorId, ctx.eventId);
     expect(after.receipts.find((r) => r.id === ids.r4)!.fundingAcknowledged).toBe(false);
-    expect(after.audit.some((a) => a.type === "receipt.organizer_correction")).toBe(true);
+    expect((await app.queries.activity(P().Juan.actorId, ctx.eventId)).some((a) => a.type === "receipt.organizer_correction")).toBe(true);
     await app.receipts.acknowledgeFunding(P().Juan.actorId, ids.r4, { receiptVersion: res.version, amount: "20000" });
     // stale expectedVersion → 409
     await expect(app.receipts.update(P().Mark.actorId, ids.r4, body)).rejects.toThrow(/changed this receipt/);
@@ -137,7 +137,7 @@ describe("Add & claim", () => {
     expect(view.event.phase).toBe("SETTLING");
     expect(view.settlement!.edges.map((e) => e.amount)).toEqual(["80000", "20000"]);
     expect(view.review.approvals).toEqual([]);
-    const auto = view.audit.find((a) => a.type === "phase.changed");
+    const auto = (await app.queries.activity(P().Paolo.actorId, ctx.eventId)).find((a) => a.type === "phase.changed");
     expect(auto?.actorMemberId).toBeNull();
   });
 

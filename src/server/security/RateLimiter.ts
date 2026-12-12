@@ -18,6 +18,8 @@ export const RATE_RULES = {
    * parallel guesses could all pass the check; this one can't be raced.
    */
   joinAttemptsPerIp: { name: "join-try-ip", limit: 40, windowMs: 10 * 60 * 1000 },
+  /** Shared across all events, guest identities and sessions belonging to one actor. */
+  writesPerActor: { name: "write-actor", limit: 120, windowMs: 60 * 1000 },
   /** Receipt saves, claims and payment reports, per real person per event (D57): an organizer acting for guests shares one budget. */
   financialSavesPerPerson: { name: "fin-person", limit: 30, windowMs: 60 * 1000 },
   recoveryPerIp: { name: "recover-ip", limit: 20, windowMs: 10 * 60 * 1000 },
