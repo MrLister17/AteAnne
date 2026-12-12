@@ -38,8 +38,12 @@ export class CleanupService {
     const expired = await this.db.event.findMany({ where: { createdAt: { lt: this.retention.cutoff(now) } }, select: { id: true } });
     let purgedEvents = 0;
     for (const e of expired) {
-      const keys = (await this.db.asset.findMany({ where: { eventId: e.id }, select: { storageKey: true } })).map((a) => a.storageKey);
-      await this.db.$transaction((tx) => this.events.purge(tx, e.id));
+      // Each event in its own short transaction behind the event lock; one failure doesn't stop the rest.
+      const keys = await this.events.purgeExpired(e.id).catch((error) => {
+        console.warn(`[ateanne] daily purge skipped event ${e.id}: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}`);
+        return null;
+      });
+      if (!keys) continue;
       for (const k of keys) await this.storage.delete(k).catch(() => undefined);
       purgedEvents++;
     }

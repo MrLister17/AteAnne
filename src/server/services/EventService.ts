@@ -309,10 +309,11 @@ export class EventService extends BaseService {
     const candidates = await this.db.event.findMany({ where: { phase: "COLLECTING", cancelled: false, rosterLockedAt: { not: null }, snapshots: { none: {} } }, select: { id: true } });
     let frozen = 0;
     for (const { id } of candidates) {
+      // One busy or broken event must not stop the daily job for every other event.
       const phase = await this.transaction(async (tx) => {
         await this.repo.lock(tx, id);
         return this.advanceIfReady(tx, id);
-      });
+      }).catch((e) => dailyJobSkip("freeze", id, e));
       if (phase === "SETTLING") frozen++;
     }
     return frozen;
@@ -335,7 +336,7 @@ export class EventService extends BaseService {
         await tx.event.update({ where: { id }, data: { phase: "DONE", completedAt: now } });
         await this.audit(tx, id, null, "phase.changed", { from: "SETTLING", to: "DONE", auto: true });
         return true;
-      });
+      }).catch((e) => dailyJobSkip("close", id, e));
       if (did) closed++;
     }
     return closed;
@@ -413,6 +414,22 @@ export class EventService extends BaseService {
     });
   }
 
+  /**
+   * Retention purge for the daily job: takes the event lock first, like every
+   * other write, so it can't deadlock with someone still using the event, then
+   * deletes it. Returns the image keys to delete from storage, or null when
+   * the event was already gone.
+   */
+  async purgeExpired(eventId: string): Promise<string[] | null> {
+    return this.transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Event" WHERE "id" = ${eventId} FOR UPDATE`;
+      if (!rows.length) return null;
+      const keys = (await tx.asset.findMany({ where: { eventId }, select: { storageKey: true } })).map((a) => a.storageKey);
+      await this.purge(tx, eventId);
+      return keys;
+    });
+  }
+
   /** Delete one event's rows in dependency order (Restrict FKs protect the ledger elsewhere). */
   async purge(tx: Tx, eventId: string): Promise<void> {
     const edgeIds = (await tx.settlementEdge.findMany({ where: { snapshot: { eventId } }, select: { id: true } })).map((e) => e.id);
@@ -458,4 +475,10 @@ export class EventService extends BaseService {
     if (!record.joinCodeCiphertext || !record.joinCodeExpiresAt || record.joinCodeExpiresAt.getTime() <= Date.now()) return null;
     return this.codes.decrypt(record.joinCodeCiphertext);
   }
+}
+
+/** Log a daily-job failure for one event (ids only, never personal data) and carry on with the rest. */
+function dailyJobSkip(job: string, eventId: string, error: unknown): null {
+  console.warn(`[ateanne] daily ${job} skipped event ${eventId}: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}`);
+  return null;
 }
