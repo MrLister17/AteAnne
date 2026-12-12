@@ -1,6 +1,15 @@
 # Handoff
 
-_Last updated: 2026-12-03 Manila (D71)_
+_Last updated: 2026-12-12 Manila (D72)_
+
+## Ready for many people (D72, v0.11.0)
+
+- Event loads use Prisma `relationJoins` (preview). If it ever misbehaves, remove `previewFeatures` from `prisma/schema.prisma`; everything else keeps working.
+- `BaseService.transaction` sets per-transaction `lock_timeout`/`statement_timeout`, retries deadlocks, and turns other waits into 503 `busy` (`TransientDbError.ts`). `route.ts` sends Retry-After for it.
+- New receipts take an optional `idempotencyKey`; the editor sends one per draft. Replays reuse `QuickSplitSave` with scope `rcpt:<hash of event id>`.
+- Load test: `scripts/load-test.mjs` (with `scripts/latency-proxy.mjs`) against a local production build. Never point it at production.
+- `npm run db:seed` works with the current Add & claim flow again and ends in Pay.
+- Still open: per-IP limits may affect people sharing a carrier address; watch for 429s in the pilot. A cheap version check on `GET /api/events/:id` would cut polling load further.
 
 ## Browser-first onboarding and sample (D71)
 

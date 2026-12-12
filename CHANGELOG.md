@@ -8,6 +8,20 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
+## Ready for many people at once (2026-12-12 Manila)
+
+Decision **D72**. Version 0.11.0. Built by a review team (reliability, security, design, tests, client resilience) and combined in one pull request.
+
+- **Holds up under load.** An event now loads in one database query (Prisma `relationJoins`), the config is read once, and 13 additive indexes cover foreign keys and lookups (migration `20261212000000_foreign_key_and_lookup_indexes`). On a local production build: 20 people claiming in one event went from 8 to 22 claims per second (p95 2.2 s to 0.6 s), reads across 30 events from 37 to 101 per second, and Home summary from 56 to 269 per second, with no errors.
+- **Busy means busy, not broken.** Lock waits stop at 8 s, statements at 15 s, deadlocks retry, and anything else busy answers 503 with Retry-After and "nothing was saved". The daily job keeps going when one event fails, and a rate-source outage no longer slows every read.
+- **Safe to retry.** A new receipt carries a retry key, so a lost reply or double tap can no longer add the same receipt twice. The client retries reads and keyed saves only, with timeouts, jitter and Retry-After.
+- **Harder to abuse.** Joins and recoveries are counted before the code is checked, rate limits can't be dodged with a fake forwarded address, request bodies are capped as they stream, scans and uploads have per-IP limits, and new security headers (HSTS, COOP, CORP).
+- **Money input fix.** "12,50" was read as ₱1,250.00; a comma that isn't a thousands separator is now refused.
+- **Never a blank screen.** Error, not-found and loading screens, an offline page that works in the installed app, service-worker updates that don't break open screens, and polling that backs off and pauses while hidden or offline.
+- **Design and accessibility.** Higher contrast for coral text, fields and captions in both themes, consistent focus rings, 12px minimum text, amounts that stay visible beside long names, a receipt editor that fits big amounts at 360px, a real page heading on Home, and one main action per screen.
+- **Tests.** Seeded property tests for allocation, receipts, conversion and settlement; concurrency tests for joins, claims, freezes and payments; checks that every server message follows D66. CI now uploads review screenshots (phone and desktop, light and dark).
+- **Owner settings, optional.** `DATABASE_POOL_MAX` (1 to 20, default 3) raises connections per server instance; leave it unset behind the Supabase pooler.
+
 ## Clearer first use and a sample split (2026-12-03 Manila)
 
 Decision **D71**. Home distinguishes one shared total, itemized receipts, and joining with a code. `/quick-split?demo=1` opens a prefilled dinner example whose total and participants can be changed without creating an event. The walkthrough opens only when requested. New mobile identities can continue in the browser without seeing an install prompt, with recovery-key guidance before continuing and on Home if they later want to install. No migrations or changes to production money rules.

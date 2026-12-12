@@ -1,6 +1,6 @@
 {
   "name": "ateanne",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Hatian: mobile-first shared-expense app with exact-centavo item splitting and recipient-verified settlement",
   "type": "module",
