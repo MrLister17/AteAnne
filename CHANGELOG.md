@@ -8,7 +8,7 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
-## Ready for many people at once (2026-12-12 Manila)
+## Ready for many people at once (2026-12-12 Manila) · merged to `main` and deployed
 
 Decision **D72**. Version 0.11.0. Built by a review team (reliability, security, design, tests, client resilience) and combined in one pull request.
 
@@ -20,6 +20,7 @@ Decision **D72**. Version 0.11.0. Built by a review team (reliability, security,
 - **Never a blank screen.** Error, not-found and loading screens, an offline page that works in the installed app, service-worker updates that don't break open screens, and polling that backs off and pauses while hidden or offline.
 - **Design and accessibility.** Higher contrast for coral text, fields and captions in both themes, consistent focus rings, 12px minimum text, amounts that stay visible beside long names, a receipt editor that fits big amounts at 360px, a real page heading on Home, and one main action per screen.
 - **Tests.** Seeded property tests for allocation, receipts, conversion and settlement; concurrency tests for joins, claims, freezes and payments; checks that every server message follows D66. CI now uploads review screenshots (phone and desktop, light and dark).
+- **Release.** PR #5 merged as `2762619`. PR CI run 48968151858 passed the full chain (358 unit, 127 integration, 92 browser), main CI passed, Vercel reported the production deployment complete, and production `/api/health` reported `ok: true`, version `2762619`, scanner `groq`, `fx.ok: true`. No production smoke test with saved data was run.
 - **Owner settings, optional.** `DATABASE_POOL_MAX` (1 to 20, default 3) raises connections per server instance; leave it unset behind the Supabase pooler.
 
 ## Clearer first use and a sample split (2026-12-03 Manila)

@@ -11,7 +11,9 @@ Local, Node 22, PostgreSQL 16, on the combined branch `improve/ready-for-many-us
 - `npm run build`: compiled
 - Browser tests (`npm run test:e2e`) could not run locally because this machine has no Chromium; they run in GitHub CI on the pull request. See the CHANGELOG entry for the CI run.
 - Load test (`scripts/load-test.mjs`, one `next start` process, local Postgres behind a 1 ms delay each way, 20 s per scenario, 0 errors): 20 people claiming in one event 8 → 22 claims/s (p95 2198 → 635 ms); 30 events × 6 readers 37 → 101 reads/s (p95 6350 → 1607 ms); Home summary 56 → 269/s (p50 3315 → 152 ms). No unit was claimed twice.
-- No production data, health check or pilot was touched in this local run.
+- No production data or pilot was touched in this local run.
+- GitHub CI on PR #5 (run 48968151858): reference, lint, types, 358 unit, 127 integration, build and 92 browser tests passed (the first run failed 2 browser tests that still expected a manual retry after a lost reply; the test now checks the automatic retry saves once). Review screenshots are attached to that run as the `screens` artifact.
+- After merge (`2762619`): main CI passed, Vercel deployment complete, production `/api/health` `ok: true`, version `2762619`, `fx.ok: true`.
 
 ## Browser-first onboarding and sample split (2026-12-03 Manila)
 
