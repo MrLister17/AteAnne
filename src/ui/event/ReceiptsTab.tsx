@@ -41,8 +41,8 @@ export function ReceiptsTab() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-end justify-between px-1">
-        <div>
+      <div className="flex items-end justify-between gap-3 px-1">
+        <div className="min-w-0">
           <h2 className="text-[22px] font-bold">Receipts</h2>
           <p className="tnum text-[14px] text-muted">
             {view.receipts.length} receipt{view.receipts.length === 1 ? "" : "s"}
@@ -50,7 +50,7 @@ export function ReceiptsTab() {
           </p>
         </div>
         {canAdd && !view.features.receiptScan && (
-          <Button icon="plus" onClick={() => setEditing("new")}>
+          <Button icon="plus" className="shrink-0" onClick={() => setEditing("new")}>
             Add receipt
           </Button>
         )}
@@ -75,6 +75,9 @@ export function ReceiptsTab() {
         <Card className="py-10 text-center">
           <Icon name="receipt" size={40} className="mx-auto text-muted" />
           <p className="mt-3 font-semibold">No receipts yet</p>
+          <p className="mx-auto mt-1 max-w-[30ch] text-[14px] text-muted">
+            {canAdd ? "Whoever paid adds each receipt, then everyone ticks what they had" : "Receipts added to this event show up here"}
+          </p>
         </Card>
       )}
 
