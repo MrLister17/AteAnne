@@ -298,3 +298,43 @@ describe("paying at once", () => {
     expect(await db.cashReport.count({ where: { eventId: ctx.eventId } })).toBe(1);
   });
 });
+
+describe("saving a receipt twice", () => {
+  const body = (payerMemberId: string) => ({
+    label: "Jollibee", payerMemberId, payable: "45000",
+    lines: [{ label: "Bucket", quantity: 1, amount: "45000", mode: "SHARED" as const }], adjustments: [],
+  });
+
+  it("two corrections of the same version: one saves, the other must reload", async () => {
+    const ctx = await eventWith(app, ["Org", "Lee"]);
+    const { receiptId } = await app.receipts.create(ctx.people.Org.actorId, ctx.eventId, body(ctx.people.Org.memberId));
+    const lineId = (await db.receiptLine.findFirstOrThrow({ where: { receiptId } })).id;
+    const edit = (amount: string) => app.receipts.update(ctx.people.Org.actorId, receiptId, {
+      ...body(ctx.people.Org.memberId), payable: amount, lines: [{ id: lineId, label: "Bucket", quantity: 1, amount, mode: "SHARED" as const }], expectedVersion: 1,
+    });
+    const res = await together([edit("46000"), edit("47000")]);
+    expect(res.ok).toEqual([{ version: 2 }]);
+    expect(res.errors.map((e) => e.code)).toEqual(["stale_receipt"]);
+    const saved = await db.receipt.findUniqueOrThrow({ where: { id: receiptId }, include: { lines: true, fundingAcks: true } });
+    expect(saved.lines.map((l) => l.amountCentavos)).toEqual([saved.payableCentavos]);
+    expect(saved.fundingAcks.map((f) => [f.receiptVersion, f.amountCentavos])).toEqual([[1, 45000n], [2, saved.payableCentavos]]);
+  });
+
+  // BUG: creating a receipt has no idempotency key, so a retried save (a double
+  // tap that slips past the busy button, or the app's "try again" after a 504 or a
+  // dropped connection whose request did reach the server) adds the same receipt
+  // twice. The payer's own save auto-confirms funding, so the duplicate counts as
+  // money paid until someone notices and deletes it.
+  // Fix (src/server/validation.ts + ReceiptService.create, owned by reliability):
+  // accept an optional `idempotencyKey` on receiptSchema and, inside the event
+  // lock, look it up in QuickSplitSave with scope `receipt:${eventId}` (same
+  // fingerprint check and replay as createQuick); have the editor send
+  // newIdempotencyKey() once per draft.
+  it.fails("a create retried with the same idempotency key adds one receipt", async () => {
+    const ctx = await eventWith(app, ["Org", "Lee"]);
+    const input = { ...body(ctx.people.Org.memberId), idempotencyKey: "receipt-save-retry-1" } as Parameters<typeof app.receipts.create>[2];
+    const res = await together([app.receipts.create(ctx.people.Org.actorId, ctx.eventId, input), app.receipts.create(ctx.people.Org.actorId, ctx.eventId, input)]);
+    expect(res.errors).toEqual([]);
+    expect(await db.receipt.count({ where: { eventId: ctx.eventId } })).toBe(1);
+  });
+});
