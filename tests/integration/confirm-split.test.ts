@@ -44,7 +44,7 @@ it("confirms outstanding equal shares, item drafts and receipt funding under the
   expect(confirmed.receipts[1].fundingAcknowledged).toBe(true);
   expect(confirmed.receipts[1].acks.every((a) => a.kind === "FINISHED")).toBe(true);
   expect(confirmed.me.claimVersion).toBe(before.me.claimVersion + 2);
-  expect(confirmed.audit).toContainEqual(expect.objectContaining({
+  expect(await app.queries.activity(Ana.actorId, eventId)).toContainEqual(expect.objectContaining({
     actorMemberId: Mark.memberId, type: "split.organizer_confirmed",
   }));
   await expect(app.receipts.confirmSplit(owner, eventId, input)).rejects.toMatchObject({ code: "stale_version" });

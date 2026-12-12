@@ -59,7 +59,6 @@ export class EventViewBuilder {
     const instructions = await this.db.paymentInstruction.findMany({ where: { member: { eventId: e.id }, current: true } });
     const qrVisibleFor = (ownerId: string) =>
       ownerId === me.id || Boolean(activeSnap?.edges.some((edge) => edge.fromMemberId === me.id && edge.toMemberId === ownerId));
-    const audit = await this.db.auditEvent.findMany({ where: { eventId: e.id }, orderBy: { createdAt: "desc" }, take: 40 });
 
     const calc = agg.calculation();
     const remaining = calc.ok ? agg.remainingNets(calc.positions.map((p) => [p.memberId, p.net] as const)) : new Map<string, bigint>();
@@ -289,18 +288,8 @@ export class EventViewBuilder {
       balances: this.balances(agg, calc),
       /** Accepted currencies for someone who hasn't set payment details. */
       defaultAcceptedCurrencies: agg.acceptedCurrencies([]),
-      audit: audit.map((a) => {
-        const d = a.detail && typeof a.detail === "object" && !Array.isArray(a.detail) ? (a.detail as Record<string, unknown>) : {};
-        return {
-          id: a.id,
-          type: a.type,
-          actorMemberId: a.actorMemberId,
-          /** Set when a manager did this for a guest (someone without a phone). */
-          onBehalfOf: typeof d.onBehalfOf === "string" ? d.onBehalfOf : null,
-          createdAt: a.createdAt.toISOString(),
-          detail: a.detail,
-        };
-      }),
+      // Old tabs still call view.audit.map until they reload. Never read the log on this path.
+      audit: [],
     };
   }
 

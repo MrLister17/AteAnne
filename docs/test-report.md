@@ -1,5 +1,11 @@
 # Test report
 
+## On-demand Activity, F2b (2026-12-13 Manila)
+
+- Node 22.24, PostgreSQL 16.16, local production build, synthetic data. Reference, lint and typecheck passed. 376 unit tests, 137 integration tests, the production build and 95 Chromium browser cases (iPhone 15 emulation and 360 px Android) passed.
+- The two phone tests open People without fetching history, exercise failed reads, retry, close, refresh the roster and reopen Activity. HTTP tests cover the 40-row limit, private projection, actor-specific ETags, guests, non-members and revocation.
+- Local sample: after 121 synthetic edits the event response had zero history rows (2,092 bytes), and the separate 40-entry list was 7,161 bytes. This measures one fixture, not production performance. No real payment or event was used.
+
 ## Event view conditional GET, D73 (2026-12-12 Manila)
 
 Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), branch `improve/event-view-etag`. No production data was touched.

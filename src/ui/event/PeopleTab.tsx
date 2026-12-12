@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { EventActivity } from "@/server/services/QueryService";
+import { startPolling } from "../net/poll";
 import { api } from "../api";
 import { CredentialReveal } from "../components/CredentialReveal";
 import { Icon, type IconName } from "../components/Icon";
@@ -88,7 +90,7 @@ type Panel =
 
 export function PeopleTab() {
   const router = useRouter();
-  const { view, me, event, name, actAs, showPerson, focus } = useEvent();
+  const { view, me, event, actAs, showPerson, focus } = useEvent();
   const tutorial = useTutorial();
   const act = useAction();
   const acting = Boolean(view.actingFor);
@@ -758,41 +760,7 @@ export function PeopleTab() {
             </Card>
           </div>
         )}
-        {panel === "activity" && (
-          <div className="space-y-3">
-            <p className="text-[14px] text-muted">
-              Recent changes, newest first
-            </p>
-            <Card className="p-0">
-              <ul className="divide-y divide-line text-[14px]">
-                {view.audit.map((a) => (
-                  <li key={a.id} className="flex items-start gap-3 px-4 py-3">
-                    <span className="min-w-0 flex-1 break-words">
-                      <b>
-                        {a.actorMemberId ? name(a.actorMemberId) : "Hatian"}
-                      </b>{" "}
-                      {AUDIT_TEXT[a.type] ?? a.type}
-                      {a.type === "member.access_reissued" &&
-                        a.detail &&
-                        typeof a.detail === "object" &&
-                        !Array.isArray(a.detail) &&
-                        typeof a.detail.memberId === "string" && (
-                          <span> for {name(a.detail.memberId)}</span>
-                        )}
-                      {a.onBehalfOf && <span> for {name(a.onBehalfOf)}</span>}
-                    </span>
-                    <span className="shrink-0 text-[12px] text-muted">
-                      {timeAgo(a.createdAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {!view.audit.length && (
-                <p className="p-4 text-muted">No changes yet</p>
-              )}
-            </Card>
-          </div>
-        )}
+        {panel === "activity" && <Activity key={`${event.id}:${me.memberId}`} />}
         {panel === "guest-key" && guestKey && person && (
           <div className="space-y-4">
             <Notice tone="info" title={`On ${person.displayName}’s phone`}>
@@ -931,6 +899,67 @@ export function PeopleTab() {
             </div>
           )}
       </Sheet>
+    </div>
+  );
+}
+
+/** Mounting the sheet is the only thing that requests the log. Closing it cancels even a retry. */
+function Activity() {
+  const { event, name } = useEvent();
+  const [rows, setRows] = useState<EventActivity | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const read = async () => {
+      try {
+        const { value: next } = await api.getIfChanged<EventActivity>(`/api/events/${event.id}/activity`, { signal, quiet: true });
+        if (!signal.aborted) setRows(next);
+        return true;
+      } catch {
+        if (!signal.aborted) setRows("failed");
+        return false;
+      }
+    };
+    let stop: (() => void) | undefined;
+    void read().then((ok) => {
+      if (ok && !signal.aborted && event.phase !== "DONE" && !event.cancelled) {
+        stop = startPolling({ run: read, everyMs: 15_000 });
+      }
+    });
+    return () => {
+      controller.abort();
+      stop?.();
+    };
+  }, [event.id, event.phase, event.cancelled, attempt]);
+
+  if (rows === null) return <p role="status" className="text-muted">Loading activity…</p>;
+  if (rows === "failed") return (
+    <div className="space-y-3">
+      <p role="alert">Couldn’t load activity</p>
+      <Button onClick={() => { setRows(null); setAttempt((n) => n + 1); }}>Try again</Button>
+    </div>
+  );
+  return (
+    <div className="space-y-3">
+      <p className="text-[14px] text-muted">Recent changes, newest first</p>
+      <Card className="p-0">
+        <ul className="divide-y divide-line text-[14px]">
+          {rows.map((a) => (
+            <li key={a.id} className="flex items-start gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1 break-words">
+                <b>{a.actorMemberId ? name(a.actorMemberId) : "Hatian"}</b>{" "}
+                {AUDIT_TEXT[a.type] ?? a.type}
+                {a.forMemberId && <span> for {name(a.forMemberId)}</span>}
+                {a.onBehalfOf && <span> for {name(a.onBehalfOf)}</span>}
+              </span>
+              <span className="shrink-0 text-[12px] text-muted">{timeAgo(a.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+        {!rows.length && <p className="p-4 text-muted">No changes yet</p>}
+      </Card>
     </div>
   );
 }

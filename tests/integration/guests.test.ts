@@ -27,7 +27,7 @@ describe("adding guests and admins", () => {
     const lola = view.members.find((m) => m.id === ids.lola)!;
     expect(lola.isGuest).toBe(true);
     expect(view.me.canManageGuests).toBe(true);
-    expect(view.audit.some((a) => a.type === "member.guest_added")).toBe(true);
+    expect((await app.queries.activity(ctx.owner, ctx.eventId)).some((a) => a.type === "member.guest_added")).toBe(true);
   });
 
   it("the organizer appoints an admin, who can then add guests", async () => {
@@ -58,8 +58,8 @@ describe("adding guests and admins", () => {
     expect(view.actingFor).toEqual({ byMemberId: P().Mark.memberId, byName: "Mark" });
     expect(view.event.joinCode).toBeNull(); // organizer-only data is not shown in the guest's view
     await app.events.updateMe(as("Mark", "lola"), ctx.eventId, { displayName: "Lola Nena" });
-    const after = await app.queries.view(P().Mark.actorId, ctx.eventId);
-    const rename = after.audit.find((a) => a.type === "member.renamed")!;
+    const activity = await app.queries.activity(ctx.owner, ctx.eventId);
+    const rename = activity.find((a) => a.type === "member.renamed")!;
     expect(rename.actorMemberId).toBe(P().Mark.memberId);
     expect(rename.onBehalfOf).toBe(ids.lola);
   });
@@ -125,11 +125,12 @@ describe("a guest through the whole hatian", () => {
     await claim(as("Juan", "lola"), ids.dinner, { Pancit: 1, "Lechon kawali": 2 }); // an admin can act for any guest
     await claim(as("Mark", "tito"), ids.dinner, "none");
     const v = await app.queries.view(P().Mark.actorId, ctx.eventId);
-    const saved = v.audit.filter((a) => a.type === "claims.saved" && a.onBehalfOf === ids.lola);
+    const activity = await app.queries.activity(ctx.owner, ctx.eventId);
+    const saved = activity.filter((a) => a.type === "claims.saved" && a.onBehalfOf === ids.lola);
     expect(saved.map((a) => a.actorMemberId).sort()).toEqual([P().Mark.memberId, P().Juan.memberId].sort());
     // Tito's answer (made by Mark for him) was the last one: the app froze the bill itself.
     expect(v.event.phase).toBe("SETTLING");
-    const frozen = v.audit.find((a) => a.type === "snapshot.frozen");
+    const frozen = activity.find((a) => a.type === "snapshot.frozen");
     expect(frozen?.actorMemberId).toBeNull();
     expect(frozen?.onBehalfOf).toBeNull();
     expect(v.settlement).not.toBeNull();
@@ -168,7 +169,7 @@ describe("a guest through the whole hatian", () => {
 
     const done = await app.queries.view(P().Mark.actorId, ctx.eventId);
     expect(done.gates.done!.ready).toBe(true);
-    const verified = done.audit.filter((a) => a.type === "payment.verified" && a.onBehalfOf === ids.lola);
+    const verified = (await app.queries.activity(ctx.owner, ctx.eventId)).filter((a) => a.type === "payment.verified" && a.onBehalfOf === ids.lola);
     expect(verified).toHaveLength(3);
   });
 });
@@ -189,6 +190,6 @@ describe("handing a guest their own phone", () => {
     expect(view.me.isGuest).toBe(false);
     // Nobody can act for Tito any more.
     await expect(app.queries.view(as("Mark", "tito"), ctx.eventId)).rejects.toThrow(/added without a phone/);
-    expect(view.audit.some((a) => a.type === "member.guest_took_over")).toBe(true);
+    expect((await app.queries.activity(titoPhone, ctx.eventId)).some((a) => a.type === "member.guest_took_over")).toBe(true);
   });
 });

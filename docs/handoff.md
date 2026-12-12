@@ -1,6 +1,11 @@
 # Handoff
 
-_Last updated: 2026-12-12 Manila (D73)_
+_Last updated: 2026-12-13 Manila (D72b)_
+
+## People → Activity (D72b)
+
+- Open the sheet to fetch the latest 40 changes. Reload any tab open since before #9 to see the separate list.
+- [Session note](handoff/2026-12-13-chatgpt.md) and [backlog](../BACKLOG.md).
 
 ## Event view conditional GET (D73, unreleased)
 
