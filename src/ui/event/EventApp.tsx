@@ -43,6 +43,8 @@ let viewRequestSeq = 0;
 let viewInFlight: Promise<boolean> | null = null;
 /** When the view last loaded, for "Offline · showing 3:42 PM". */
 let viewLoadedAt: Date | null = null;
+/** The last view as JSON: a refresh that brings nothing new skips re-rendering every tab (most 15 s refreshes). */
+let lastViewJson: string | null = null;
 
 const actingKey = (eventId: string) => `ateanne:acting:${eventId}`;
 function readActing(eventId: string): string | null {
@@ -127,6 +129,7 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => () => {
       viewLoadedAt = null;
       viewInFlight = null;
+      lastViewJson = null;
       try {
         sessionStorage.removeItem(actingKey(eventId));
       } catch {
@@ -150,7 +153,9 @@ function EventLoader({ eventId }: { eventId: string }) {
     try {
       const next = await api.get<View>(`/api/events/${eventId}`);
       if (mine !== viewRequestSeq) return true; // a newer request wins
-      setView(next);
+      const json = JSON.stringify(next);
+      if (json !== lastViewJson) setView(next);
+      lastViewJson = json;
       setError(null);
       setStale(null);
       viewLoadedAt = new Date();
@@ -199,6 +204,7 @@ function EventLoader({ eventId }: { eventId: string }) {
       }
       api.setActingAs(memberId);
       setView(null); // never show one person's screen while switching to another
+      lastViewJson = null;
       setActingAs(memberId);
       setTabState("overview");
       setFocus(null);
