@@ -16,6 +16,11 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 - The accessibility test also runs on the 360 px Android project, not only iPhone 15.
 - `CLAUDE.md` now says to merge through GitHub pull requests once checks pass and never push to `main`, matching `AGENTS.md`.
 
+### Build and test tooling updates (2026-12-13 Manila, #18)
+
+- Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
+- Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
+
 ### Appearance: Match my phone, Light or Dark (2026-12-13 Manila) · branch `claude/theme-colour`
 
 Decision **D75**. No migration, server or money-rule change. New UI copy: the Appearance group with Match my phone, Light and Dark.
