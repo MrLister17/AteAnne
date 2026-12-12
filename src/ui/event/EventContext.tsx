@@ -94,7 +94,7 @@ export function useEvent() {
  */
 export function actionErrorMessage(e: unknown): string {
   if (!(e instanceof ApiError)) return "Something went wrong and nothing was changed";
-  if (e.status === 0) return e.code === "aborted" ? "Stopped" : "Couldn’t save, so check your connection and try again";
+  if (e.status === 0) return e.code === "aborted" ? "Stopped" : e.message; // the client says whether it may have saved
   if (e.status === 429) {
     const seconds = Number(e.data.retryAfterSeconds);
     if (Number.isFinite(seconds) && seconds > 0) {
@@ -132,7 +132,7 @@ export function useAction() {
         const message = actionErrorMessage(e);
         if (opts.onError) opts.onError(message);
         else toast(message, "error");
-        if (e instanceof ApiError && e.status === 409) await reload();
+        if (e instanceof ApiError && (e.status === 409 || e.status === 0)) await reload(); // 0: it may have saved, so show what the server has
         return undefined;
       }
     },

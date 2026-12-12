@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STEPS, stepOf, type Phase } from "@/domain/event/PhaseMachine";
 import { api, ApiError } from "../api";
@@ -9,14 +10,32 @@ import { Badge, Button, Spinner, ToastProvider, useToast } from "../components/u
 import { EventContext, FocusTarget, TabId, View, useEvent, viewCurrencies } from "./EventContext";
 import { signed } from "../format";
 import { OverviewTab } from "./OverviewTab";
-import { ReceiptsTab } from "./ReceiptsTab";
-import { ClaimTab } from "./ClaimTab";
-import { MoneyTab } from "./MoneyTab";
-import { PeopleTab } from "./PeopleTab";
 import { TutorialButton } from "../tutorial/TutorialProvider";
-import { PersonScreen } from "./PersonScreen";
 import { everyoneAnswered } from "./todo";
 import { tabForNext } from "./next";
+import { startPolling } from "../net/poll";
+
+/*
+ * Home is in the first download; the other tabs and the person sheet load on
+ * their own (about half the event screen's code), and are fetched in the
+ * background right after the event shows, so switching tabs stays instant.
+ */
+const loadReceipts = () => import("./ReceiptsTab").then((m) => m.ReceiptsTab);
+const loadClaim = () => import("./ClaimTab").then((m) => m.ClaimTab);
+const loadMoney = () => import("./MoneyTab").then((m) => m.MoneyTab);
+const loadPeople = () => import("./PeopleTab").then((m) => m.PeopleTab);
+const loadPerson = () => import("./PersonScreen").then((m) => m.PersonScreen);
+const TabLoading = () => (
+  <div className="space-y-3 pt-1" aria-busy="true" aria-hidden>
+    <span className="skeleton block h-28 rounded-2xl" />
+    <span className="skeleton block h-40 rounded-2xl" />
+  </div>
+);
+const ReceiptsTab = dynamic(loadReceipts, { loading: TabLoading });
+const ClaimTab = dynamic(loadClaim, { loading: TabLoading });
+const MoneyTab = dynamic(loadMoney, { loading: TabLoading });
+const PeopleTab = dynamic(loadPeople, { loading: TabLoading });
+const PersonScreen = dynamic(loadPerson);
 
 /** Increments per view request, so a slow older reply never overwrites a newer one (e.g. after switching who you act for). */
 let viewRequestSeq = 0;
@@ -24,6 +43,8 @@ let viewRequestSeq = 0;
 let viewInFlight: Promise<boolean> | null = null;
 /** When the view last loaded, for "Offline · showing 3:42 PM". */
 let viewLoadedAt: Date | null = null;
+/** The last view as JSON: a refresh that brings nothing new skips re-rendering every tab (most 15 s refreshes). */
+let lastViewJson: string | null = null;
 
 const actingKey = (eventId: string) => `ateanne:acting:${eventId}`;
 function readActing(eventId: string): string | null {
@@ -108,6 +129,7 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => () => {
       viewLoadedAt = null;
       viewInFlight = null;
+      lastViewJson = null;
       try {
         sessionStorage.removeItem(actingKey(eventId));
       } catch {
@@ -131,7 +153,9 @@ function EventLoader({ eventId }: { eventId: string }) {
     try {
       const next = await api.get<View>(`/api/events/${eventId}`);
       if (mine !== viewRequestSeq) return true; // a newer request wins
-      setView(next);
+      const json = JSON.stringify(next);
+      if (json !== lastViewJson) setView(next);
+      lastViewJson = json;
       setError(null);
       setStale(null);
       viewLoadedAt = new Date();
@@ -180,6 +204,7 @@ function EventLoader({ eventId }: { eventId: string }) {
       }
       api.setActingAs(memberId);
       setView(null); // never show one person's screen while switching to another
+      lastViewJson = null;
       setActingAs(memberId);
       setTabState("overview");
       setFocus(null);
@@ -248,12 +273,11 @@ function EventLoader({ eventId }: { eventId: string }) {
     };
   }, [reload, refreshQuietly]);
 
-  // Every 15 s while visible, until the event can no longer change (Done or cancelled).
+  // About every 15 s while visible and online, backing off after failures, until the event can no longer change (Done or cancelled).
   const settled = view ? view.event.phase === "DONE" || view.event.cancelled : false;
   useEffect(() => {
     if (settled) return;
-    const t = setInterval(() => document.visibilityState === "visible" && void refreshQuietly(), 15000);
-    return () => clearInterval(t);
+    return startPolling({ run: refreshQuietly, everyMs: 15000 });
   }, [settled, refreshQuietly]);
 
   // A remembered currency that no longer applies (e.g. the settle-up currency changed) falls back to the settle-up one.
@@ -262,6 +286,16 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => (view ? { view, reload, setTab, goTo, focus, actAs, showPerson: setPersonFor, viewCurrency, setViewCurrency } : null),
     [view, reload, setTab, goTo, focus, actAs, viewCurrency, setViewCurrency],
   );
+
+  // Once the event shows, fetch the other tabs' code in the background (failures are retried when a tab opens).
+  const shownOnce = ctx !== null;
+  useEffect(() => {
+    if (!shownOnce) return;
+    const t = setTimeout(() => {
+      for (const load of [loadReceipts, loadClaim, loadMoney, loadPeople, loadPerson]) load().catch(() => undefined);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [shownOnce]);
 
   // Tell people when the group moved on, e.g. the bill froze because the last person finished.
   const toast = useToast();

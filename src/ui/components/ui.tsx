@@ -60,13 +60,16 @@ export function Button({
     };
   }, []);
   const working = busy || pending;
+  // A ref, not state: a fast double tap lands before React re-renders the button as disabled.
+  const running = useRef(false);
   const handle: Click | undefined =
     onClick &&
     ((e) => {
-      if (working) return;
+      if (working || running.current) return;
       haptic();
       const out = onClick(e);
       if (!(out instanceof Promise)) return;
+      running.current = true;
       setPending(true);
       out
         .then((v) => {
@@ -76,7 +79,10 @@ export function Button({
           setTimeout(() => alive.current && setDone(false), 1400);
         })
         .catch(() => undefined)
-        .finally(() => alive.current && setPending(false));
+        .finally(() => {
+          running.current = false;
+          if (alive.current) setPending(false);
+        });
     });
   const swap = Boolean(busyLabel) && working;
   return (
