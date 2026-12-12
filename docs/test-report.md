@@ -2,7 +2,9 @@
 
 ## Deactivating someone with money in the event, D76 (2026-12-13 Manila)
 
-Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), branch `claude/deactivate-member`. Synthetic data only; no production data was touched and nothing was pushed.
+Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), branch `claude/deactivate-member`. Synthetic data only; no production data was touched.
+
+After merging main (#9, #11, #12, #13, #16, #17, #20) into the branch: lint (no errors), typecheck, 420 unit tests, 158 integration tests, the production build and all 116 Chromium cases passed. The deactivation branch's own refresh handling was dropped because #12 already clears the screen on 401, 403 and 404.
 
 | Check | Result |
 | --- | --- |
