@@ -20,6 +20,13 @@ Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` al
 - **API.** `POST /api/events/:eventId/members/:memberId/deactivate` with `{ "confirmed": true }` returns `{ phase }` (it can freeze the bill when that person was the last one waited on). Errors: 409 `deactivation_blocked` with `blockers`, 409 `cannot_deactivate_owner` or `event_done`, 403 `not_manager` or `owner_only`, 400 `acting_not_supported`. New elsewhere: 409 `receipt_locked` (edit or delete), 409 `recipient_inactive` (payment report), 409 `member_inactive` (a guest's access key), and in the view `members[].deactivationBlockers`, `receipts[].lockedBy` and `receipts[].splitMemberIds`.
 - **Checks.** Reference, lint, types, 394 unit tests (28 files) and 157 integration tests (26 files), the production build and all 105 Chromium cases (iPhone 15 and 360 px Android, `accessibility.spec.ts` included) passed locally. New: 18 unit tests, 18 integration tests (`deactivation.test.ts`, including a payment report racing the deactivation in both orders) and 6 browser cases (`deactivate.spec.ts`). See [`docs/test-report.md`](docs/test-report.md).
 
+### Steadier accessibility checks and PR-only merges (2026-12-13 Manila) · branch `claude/review-followups`
+
+- From ChatGPT's reviews of #8 and #10. The accessibility browser test now waits for the tab to be the current one and for its own heading to show, then for animations to finish, instead of fixed 300 and 400 ms pauses, so a slow tab switch can't scan the previous screen.
+- The accessibility test also runs on the 360 px Android project, not only iPhone 15.
+- `CLAUDE.md` now says to merge through GitHub pull requests once checks pass and never push to `main`, matching `AGENTS.md`.
+- The denied-refresh browser test (from #12) stubs the event request on the browser context instead of the page, because once the service worker controls the page Chromium can send requests past a page-level stub. It failed that way once in #19's checks.
+
 ### Build and test tooling updates (2026-12-13 Manila, #18)
 
 - Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
