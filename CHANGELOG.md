@@ -10,6 +10,11 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Build and test tooling updates (2026-12-13 Manila, #18)
+
+- Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
+- Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
+
 ### Keep a correction reason while resolving an error (2026-12-13 Manila, #20)
 
 - The bill organizer and a payment recipient can review what will change before they confirm. The sheet keeps the reason if the server refuses the request. Cancelling makes no change.
