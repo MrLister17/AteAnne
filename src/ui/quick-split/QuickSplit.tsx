@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { allocator } from "@/domain/allocation/LargestRemainderAllocator";
@@ -16,7 +15,7 @@ import { InstallFirst } from "../pwa/InstallFirst";
 
 type EventChoice = { eventId: string; title: string; phase: string; cancelled: boolean };
 type Person = { id: string; name: string };
-type Created = { eventId: string; joinCode: string | null; recoveryKey: string | null };
+type Created = { eventId: string; joinCode: string | null; recoveryKey: string | null; recoveryVersion?: string };
 type Review = {
   label: string;
   amount: string;
@@ -147,6 +146,7 @@ function Composer({ view, line, setLine, lockEvent }: {
   const [saving, setSaving] = useState(false);
   const [retryRequired, setRetryRequired] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
+  const [uncertainKey, setUncertainKey] = useState(false);
   const requestKeys = useRef(new Map<string, string>());
   const pending = useRef(false);
   const summary = useRef<HTMLHeadingElement>(null);
@@ -265,6 +265,38 @@ function Composer({ view, line, setLine, lockEvent }: {
     }
   }
 
+  // A replay never discloses the original key. An explicit replacement is
+  // separate from the idempotent Save and must never be retried automatically.
+  async function replaceKey() {
+    if (!created?.recoveryVersion || created.recoveryKey || pending.current) return;
+    if (!confirm("Replace your recovery key? The previous key for this event will stop working")) return;
+    pending.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await api.post<{ recoveryKey?: string }>(`/api/events/${created.eventId}/recovery-key`, { expectedVersion: created.recoveryVersion });
+      // The server issues a 32-byte base64url token. Don't display an incomplete reply.
+      if (typeof result?.recoveryKey !== "string" || !/^AA-[A-Za-z0-9_-]{43}$/.test(result.recoveryKey)) {
+        setUncertainKey(true);
+        return;
+      }
+      setCreated({ ...created, recoveryKey: result.recoveryKey });
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === "recovery_changed" && typeof cause.data.recoveryVersion === "string") {
+        setCreated({ ...created, recoveryVersion: cause.data.recoveryVersion });
+        setUncertainKey(true);
+        setError(cause.message);
+      } else if (!(cause instanceof ApiError) || cause.status === 0 || cause.status === 408 || cause.status >= 500 || cause.code === "bad_response") {
+        setUncertainKey(true);
+      } else {
+        setError(actionErrorMessage(cause));
+      }
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
   if (created) {
     const eventUrl = `/e/${created.eventId}`;
     const joinCode = created.joinCode?.replace(/^(.{5})(.{5})$/, "$1-$2") ?? null;
@@ -277,8 +309,20 @@ function Composer({ view, line, setLine, lockEvent }: {
           <CredentialReveal recoveryKey={created.recoveryKey} joinCode={joinCode} doneLabel="Open my event" onDone={() => router.replace(eventUrl)} />
         ) : (
           <Card className="space-y-3">
-            <p>Open People and choose Your profile &amp; access to make a new recovery key for this event</p>
-            <Link className="btn btn-secondary w-full" href={eventUrl}>Open my event</Link>
+            <h2 className="font-semibold">Need a recovery key?</h2>
+            <p>The save was retried, so the original key can’t be shown again</p>
+            {uncertainKey && !error ? (
+              <p role="alert">Your key may have changed, so stay in this browser and make a new key before switching devices</p>
+            ) : !uncertainKey && !saving && (
+              <p className="text-[15px] text-muted">If you already saved a key, keep it and open your event instead</p>
+            )}
+            <ActionError message={error} />
+            {created.recoveryVersion ? (
+              <Button full icon="key" busy={saving} busyLabel="Making key…" onClick={replaceKey}>Make a replacement key</Button>
+            ) : (
+              <p>Open People and choose Your profile &amp; access to make a new recovery key</p>
+            )}
+            <Button full variant="secondary" disabled={saving} onClick={() => router.replace(eventUrl)}>Open my event</Button>
           </Card>
         )}
       </div>

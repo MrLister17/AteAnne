@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "../api";
+import { ReasonAction } from "./ReasonAction";
 import { Icon } from "../components/Icon";
 import { ActionError, Badge, BalanceBanner, Button, Card, CopyButton, Disclosure, Field, MoneyInput, Notice, Progress, SectionTitle, Sheet } from "../components/ui";
 import { money, timeAgo, toMinor, toMinorInput } from "../format";
@@ -38,7 +39,7 @@ export function SettlementSection() {
       {event.phase === "DONE" && <Notice tone="receive" title="Done">Every payment was confirmed by the person who got it, and this record is read-only</Notice>}
       {s.edges.length === 0 && <Notice tone="receive">Nobody owes anybody in this event</Notice>}
 
-      {toPay.length > 0 && <SectionTitle>You pay</SectionTitle>}
+      {toPay.length > 0 && <SectionTitle>{toPay.every((e) => e.returning) ? "Money back" : "You pay"}</SectionTitle>}
       {toPay.map((e) => (
         <PayEdge key={e.id} edge={e} focused={focused === e.id} />
       ))}
@@ -134,6 +135,11 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
   // Paused while a cash payment awaits a decision: the plan may change under it (D64).
   const canReport = !edge.settled && event.phase === "SETTLING" && !event.cancelled && (!edge.disputed || Boolean(agreedReplacement)) && edge.capacity !== "0" && !view.cash.paused;
   const sentSome = edge.pending !== "0";
+  const returnOnHold = edge.returning && (sentSome || edge.disputed || view.cash.paused || event.cancelled);
+  const title = edge.returning
+    ? edge.settled ? `Gave back ${php(edge.amount)} to ${name(edge.to)}`
+      : returnOnHold ? `Money back to ${name(edge.to)}` : `Give back ${php(edge.capacity)} to ${name(edge.to)}`
+    : edge.settled ? `Paid ${name(edge.to)} ${php(edge.amount)}` : `Pay ${name(edge.to)} ${php(edge.outstanding)}`;
   // Pay in (D58): the receiver's accepted currencies with a rate today. A replacement re-records the same money in its original currency.
   const rejected = agreedReplacement ? edge.reports.find((r) => r.id === agreedReplacement) : undefined;
   const options = rejected?.paid ? [rejected.paid.currency] : payCurrencies(view, edge.to);
@@ -142,13 +148,13 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
   const rate = payIn === currency ? null : rejected?.paid ? paidRate(rejected.paid, currency) : todayRate(view, payIn, currency);
   const fullInPayCurrency = rate ? new ForeignPayment(rate).toSend(BigInt(edge.capacity)) : null;
   const qr = instr?.qrAssetId ? { id: instr.qrAssetId, label: instr.qrLabel } : null;
-  const canPayByQr = canReport && !agreedReplacement && qr !== null && fullInPayCurrency !== 0n;
+  const canPayByQr = canReport && !returnOnHold && !agreedReplacement && qr !== null && fullInPayCurrency !== 0n;
 
   return (
     <Card className={`space-y-3 scroll-mt-28 ${focused ? "border-violet ring-2 ring-violet-soft" : ""}`}>
       <div id={`transfer-${edge.id}`} />
-      <EdgeHeader edge={edge} title={edge.settled ? `Paid ${name(edge.to)} ${php(edge.amount)}` : `Pay ${name(edge.to)} ${php(edge.outstanding)}`} />
-      {!edge.settled && (
+      <EdgeHeader edge={edge} title={title} />
+      {!edge.settled && !returnOnHold && (
         <div className="rounded-xl bg-surface-2 p-3 text-[15px]">
           <p className="font-semibold">How {name(edge.to)} wants to be paid</p>
           {instr ? (
@@ -192,7 +198,7 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
           </div>
         </div>
       )}
-      {canReport && rate && fullInPayCurrency !== null && (
+      {canReport && !returnOnHold && rate && fullInPayCurrency !== null && (
         <p className="rounded-xl bg-surface-2 px-3 py-2 text-[15px]" data-testid="pay-quote">
           {rejected?.paid ? "At the rate when you sent it" : "At today’s rate"}: 1 {payIn} = {rate.rateText()} {currency} (ECB, {shortDay(rate.date)})
           <b className="mt-0.5 block">Send {fullInPayCurrency > 0n ? php(fullInPayCurrency, payIn) : `less than ${php(1n, payIn)}: pay in ${currency}`}</b>
@@ -510,18 +516,14 @@ function ReportRow({ edge, report: r, role }: { edge: EdgeView; report: ReportVi
         </Button>
       )}
       {role === "recipient" && r.status === "VERIFIED" && !r.reversal && event.phase === "SETTLING" && (
-        <Button
-          variant="tonal"
-          className="mt-2"
-          busyLabel="Saving…"
-          onClick={() => {
-            const reason = prompt("You can undo your confirmation once, before the event is Done (it fixes the record and isn’t a refund)\n\nReason:");
-            if (!reason || reason.trim().length < 3) return;
-            return act(() => api.post(`/api/payments/${r.id}/reverse`, { reason }), "Undone, the amount is open again");
-          }}
-        >
-          I confirmed this by mistake
-        </Button>
+        <ReasonAction
+          label="I confirmed this by mistake"
+          title="Undo confirmation"
+          warning="You can undo a confirmation once before the event is Done, which fixes the record but does not refund money"
+          confirm="Undo confirmation"
+          success="Undone, the amount is open again"
+          save={(reason) => api.post(`/api/payments/${r.id}/reverse`, { reason })}
+        />
       )}
     </li>
   );

@@ -371,10 +371,10 @@ function TaskBody({ task, where, onNavigate }: { task: TaskView; where: Where; o
       const how = instr ? [instr.acceptsCash && "Cash", instr.hasQr && "QR"].filter(Boolean).join(" or ") : `Ask ${name(task.toId)} how to pay`;
       return (
         <>
-          <Status title={`Pay ${name(task.toId)} ${money(task.amount)}`} line={task.received !== "0" ? `${name(task.toId)} got ${money(task.received)} so far` : how} />
+          <Status title={taskLine(task, name, currency)} line={task.received !== "0" ? `${name(task.toId)} got ${money(task.received)} so far` : how} />
           {where !== "pay" && (
             <Button full icon="arrowUp" onClick={() => goTo("money", { transferId: task.transferId })}>
-              Pay {name(task.toId)}
+              {task.returning ? "Give money back" : `Pay ${name(task.toId)}`}
             </Button>
           )}
         </>

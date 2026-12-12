@@ -332,6 +332,7 @@ export class EventViewBuilder {
 
   private settlementView(agg: EventAggregate, snap: SnapshotRecord, me: MemberRecord) {
     const ledger = agg.paymentLedger(snap)!;
+    const returns = agg.returnEdgeIds(snap);
     const remaining = agg.remainingNets(snap.shares.map((x) => [x.memberId, x.netCentavos] as const));
     return {
       snapshotId: snap.id,
@@ -349,6 +350,7 @@ export class EventViewBuilder {
           from: edge.fromMemberId,
           to: edge.toMemberId,
           amount: s(edge.amountCentavos),
+          ...(returns.has(edge.id) ? { returning: true } : {}),
           verified: s(st.verified),
           pending: s(st.pending),
           outstanding: s(st.outstanding),

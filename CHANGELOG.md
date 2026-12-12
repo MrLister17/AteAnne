@@ -10,6 +10,22 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Keep a correction reason while resolving an error (2026-12-13 Manila, #20)
+
+- The bill organizer and a payment recipient can review what will change before they confirm. The sheet keeps the reason if the server refuses the request. Cancelling makes no change.
+
+### Recover after a retried Quick Split save (2026-12-13 Manila, #17)
+
+- If the first save succeeds but its reply is lost, the retry no longer sends you to People to replace your recovery key. Keep your existing key or explicitly replace it where you are. A stale replacement asks again rather than silently invalidating another key.
+
+### Explain a return after a correction (2026-12-13 Manila, #13)
+
+- When you owe money back to someone who overpaid you, Home, Pay and reminders now say “Give back”. A pending return shows how much was sent, without offering the same QR payment again.
+
+### Hide private event details after a denied refresh (2026-12-13 Manila, #12)
+
+- If a refresh says the session or access is gone, the phone now clears the event and the open person sheet. Network interruptions still keep the last view with a warning.
+
 ### Limit repeated changes across events (2026-12-13 Manila, #11)
 
 - Actions by the same account now share a 120-request, one-minute write limit, including actions on behalf of guests. A blocked write returns 429 with the wait time. Checks for particular actions still apply, and reads remain available.

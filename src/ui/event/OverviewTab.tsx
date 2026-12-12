@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Phase } from "@/domain/event/PhaseMachine";
 import { api } from "../api";
+import { ReasonAction } from "./ReasonAction";
 import { ShareJoin } from "../components/CredentialReveal";
 import { Icon } from "../components/Icon";
-import { ActionError, BalanceBanner, Blockers, Button, Card, Disclosure, Notice, SectionTitle, Sheet, useToast } from "../components/ui";
+import { ActionError, BalanceBanner, Blockers, Button, Card, Disclosure, Notice, SectionTitle, Sheet } from "../components/ui";
 import { useAction, useEvent, useInlineAction } from "./EventContext";
 import { CurrencySwitch } from "./CurrencySwitch";
 import { CashPayments, creditLabel } from "./CashPayments";
@@ -232,14 +233,13 @@ function UndoDoneAdding() {
 function NextStep() {
   const { view, me, event } = useEvent();
   const act = useAction();
-  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const owner = me.isOwner;
   const organizer = view.members.find((m) => m.isOwner)?.displayName ?? "The organizer";
   const g = view.gates;
-  const move = async (target: Phase, label: string, reason?: string) => {
+  const move = async (target: Phase, label: string) => {
     setBusy(true);
-    await act(() => api.post(`/api/events/${event.id}/phase`, { target, expectedFinancialVersion: event.financialVersion, reason }), label);
+    await act(() => api.post(`/api/events/${event.id}/phase`, { target, expectedFinancialVersion: event.financialVersion }), label);
     setBusy(false);
   };
 
@@ -264,17 +264,15 @@ function NextStep() {
             <Disclosure summary="Something wrong with the bill?" className="border-t border-line pt-1">
               <p className="text-[14px] text-muted">Reopens receipts and claims so you can fix them (confirmed payments are kept), then freeze the bill again when it’s right</p>
               {reopenAllowed ? (
-                <Button full variant="tonal" busy={busy} busyLabel="Reopening…" onClick={() => {
-                  const reason = prompt("Why does the bill need a correction? Confirmed payments carry forward and prior statements become read-only, so correct any mistaken payment confirmations first");
-                  if (reason === null) return;
-                  if (reason.trim().length < 3 || reason.trim().length > 300) {
-                    toast("Enter a correction reason between 3 and 300 characters", "error");
-                    return;
-                  }
-                  void move("COLLECTING", "Reopened for correction; prior payments and statement are preserved", reason.trim());
-                }}>
-                  Correct the bill
-                </Button>
+                <ReasonAction
+                  correction
+                  label="Correct the bill"
+                  title="Correct the bill"
+                  warning="Confirmed payments carry forward and the old statement becomes read-only, so undo any mistaken confirmations first"
+                  confirm="Reopen the bill"
+                  success="Reopened for correction; prior payments and statement are preserved"
+                  save={(reason) => api.post(`/api/events/${event.id}/phase`, { target: "COLLECTING", expectedFinancialVersion: event.financialVersion, reason })}
+                />
               ) : (
                 <Blockers items={g.correcting?.blockers ?? []} title="Before correcting the bill" />
               )}

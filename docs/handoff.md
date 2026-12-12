@@ -1,6 +1,22 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72c)_
+_Last updated: 2026-12-13 Manila (D72g)_
+
+## Reason sheets (D72g)
+
+- Bill correction keeps the original financial version. Both ordinary and cash payment reversals keep their original IDs. If a version changes, reopen the sheet only after checking the updated bill. See the [session note](handoff/2026-12-13-chatgpt.md) for outstanding decisions.
+
+## Quick Split retry (D72f)
+
+- A saved split is never duplicated to get another key. If a key’s reply is lost, stay in the original browser until the replacement is saved. No automatic retries of key rotation, schema changes or persistent plaintext keys.
+
+## Return wording (D72e)
+
+- “Give back” is a display hint on an existing transfer, not a different payment type. Wait for confirmation before following up on a partial return. Keep the original payment history and verify the language with a group.
+
+## Denied refresh (D72d)
+
+- Opening an event, losing access, then refreshing must not leave its balances visible. A transient error can still show the previous authorized view with a warning. This is not a promise of instant revocation while the phone is offline.
 
 ## Actor write budget (D72c)
 
