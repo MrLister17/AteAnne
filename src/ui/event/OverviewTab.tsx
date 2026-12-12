@@ -466,7 +466,7 @@ function GuestsPanel() {
                 <Button variant="tonal" onClick={() => showPerson(g.id)}>
                   Show amount
                 </Button>
-                <Button variant={todo.length ? "primary" : "secondary"} icon="hand" disabled={view.event.phase === "DONE"} onClick={() => actAs(g.id)}>
+                <Button variant={todo.length ? "tonal" : "secondary"} icon="hand" disabled={view.event.phase === "DONE"} onClick={() => actAs(g.id)}>
                   Act for {g.displayName.split(" ")[0]}
                 </Button>
               </div>
