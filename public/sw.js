@@ -112,7 +112,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok && res.type === "basic") {
+            if (res.ok) {
               const copy = res.clone();
               event.waitUntil(
                 caches
