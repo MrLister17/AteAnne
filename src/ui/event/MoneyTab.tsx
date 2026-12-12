@@ -119,7 +119,7 @@ function PaymentHistory() {
         {view.paymentHistory.map((r) => (
           <li key={r.id} className="py-3">
             <p>
-              {name(r.from)} → {name(r.to)} · <b>{money(r.amount)}</b>
+              {name(r.from)} → {name(r.to)} · <b className="tnum whitespace-nowrap">{money(r.amount)}</b>
               {r.paid && <span className="text-muted"> (sent {money(r.paid.amount, r.paid.currency)})</span>}
             </p>
             <p className="text-muted">Version {r.financialVersion} · {r.reversal ? "Confirmation reversed — not counted" : r.status === "VERIFIED" ? "Confirmed received — included in this bill" : r.status === "CANCELLED" ? "Report cancelled — not counted" : "Rejected — not counted"}</p>
@@ -152,7 +152,7 @@ function Breakdown({ receipts, sharesFor }: { receipts: ReceiptLike[]; sharesFor
           <details key={r.id} className="card group/receipt p-0">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1 font-semibold break-words">{r.label}</span>
-              <span className="tnum text-right font-bold">
+              <span className="tnum shrink-0 text-right font-bold whitespace-nowrap">
                 {php(mine?.total ?? "0")}
               </span>
               <Icon name="chevron" size={18} className="shrink-0 text-muted transition-transform group-open/receipt:rotate-90" />
@@ -283,9 +283,9 @@ function ProposedTransfers() {
           <p className="text-muted">Nobody owes anybody after confirmed payments</p>
         ) : (
           view.calculation.edges.map((e, i) => (
-            <p key={i} className="tnum flex items-center gap-2">
-              <b>{name(e.from)}</b> <Icon name="chevron" size={16} className="text-muted" /> <b>{name(e.to)}</b>
-              <span className="ml-auto font-bold">{money(e.amount)}</span>
+            <p key={i} className="tnum flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <b className="min-w-0 break-words">{name(e.from)}</b> <Icon name="chevron" size={16} className="shrink-0 text-muted" label="pays" /> <b className="min-w-0 break-words">{name(e.to)}</b>
+              <span className="ml-auto font-bold whitespace-nowrap">{money(e.amount)}</span>
             </p>
           ))
         )}
