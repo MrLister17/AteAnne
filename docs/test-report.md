@@ -1,5 +1,9 @@
 # Test report
 
+## Accessibility test waits and PR-only merge note (2026-12-13 Manila)
+
+- Full browser suite on a fresh production build: 114 passed in 4.6 min (iPhone 15 and 360 px Android, including the accessibility spec at both sizes). `feedback.spec.ts` four times over: 56 passed. An earlier local run against a build left over from before #12 failed every denied-refresh case, which is why the fresh build matters.
+
 ## Build and test tooling updates, #18 (2026-12-13 Manila)
 
 - `npm audit` before: 11 findings (1 critical `cross-spawn`, 3 high in the Prisma CLI's `effect`, 7 moderate `minimatch`/`typescript-eslint`). After `npm audit fix` without `--force`: 3 high, all the same `effect` chain under `prisma`.

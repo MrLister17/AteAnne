@@ -10,4 +10,4 @@
 - The server recomputes everything; never trust client totals. Frozen snapshots and payment history are append-only.
 - Before finishing: `npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e`. Record real results in `docs/test-report.md`; never invent results, deployments or pilot data.
 - Keep `docs/decisions.md` and `docs/handoff.md` current.
-- Owner's standing instruction (2026-11-26): "always merge and push to main to deploy". Once the full check chain above passes, merge your branch into `main` and push it (Vercel deploys `main`), then check production `/api/health` and record it.
+- Merging: open a pull request from your own branch (`claude/` or `chatgpt/`) and merge it on GitHub once its checks pass, as [AGENTS.md](AGENTS.md) describes, and never push to `main` directly. Vercel deploys `main`, so check production `/api/health` after the merge and record it. (This replaces the owner's 2026-11-26 "merge and push to main" note now that two agents share the repo.)

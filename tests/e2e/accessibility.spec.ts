@@ -25,17 +25,20 @@ async function post<T>(ctx: BrowserContext, url: string, data: unknown): Promise
 type Found = { screen: string; rule: string; impact: string | null | undefined; help: string; targets: string[] };
 
 async function audit(page: Page, screen: string, found: Found[]) {
-  // Let entrance transitions finish so colours are measured at rest.
-  await page.waitForTimeout(400);
+  // Let entrance transitions finish so colours are measured at rest, instead of guessing a fixed delay.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   for (const v of result.violations) {
     found.push({ screen, rule: v.id, impact: v.impact, help: v.help, targets: v.nodes.slice(0, 5).map((n) => `${n.target.join(" ")} :: ${n.failureSummary?.split("\n").slice(1, 2).join("").trim()}`) });
   }
 }
 
-async function openTab(page: Page, name: RegExp) {
-  await page.getByRole("navigation").getByRole("button", { name }).click();
-  await page.waitForTimeout(300);
+async function openTab(page: Page, name: RegExp, heading: string) {
+  const tab = page.getByRole("navigation").getByRole("button", { name });
+  await tab.click();
+  // Scan only once this tab is the one showing, so a slow switch can't audit the previous screen.
+  await expect(tab).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 2, name: heading, exact: true })).toBeVisible();
 }
 
 for (const scheme of ["light", "dark"] as const) {
@@ -84,11 +87,11 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto(`/e/${eventId}`);
     await expect(page.getByRole("heading", { name: "Next for you" })).toBeVisible();
     await audit(page, "event home (add & claim)", found);
-    await openTab(page, /Receipts/);
+    await openTab(page, /Receipts/, "Receipts");
     await audit(page, "receipts", found);
-    await openTab(page, /Claim/);
+    await openTab(page, /Claim/, "What did you have?");
     await audit(page, "claim", found);
-    await openTab(page, /People/);
+    await openTab(page, /People/, "People");
     await audit(page, "people", found);
 
     // Move to Pay: share the whole receipt equally so nothing is left to claim, then freeze.
@@ -108,7 +111,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.reload();
       await expect(page.getByText(/Step 2 of 3/)).toBeVisible();
       await audit(page, "event home (pay)", found);
-      await openTab(page, /Pay/);
+      await openTab(page, /Pay/, "Pay");
       await audit(page, "pay", found);
       const anne = await friend.newPage();
       await anne.goto(`/e/${eventId}#money`);
