@@ -10,6 +10,12 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Steadier accessibility checks and PR-only merges (2026-12-13 Manila) · branch `claude/review-followups`
+
+- From ChatGPT's reviews of #8 and #10. The accessibility browser test now waits for the tab to be the current one and for its own heading to show, then for animations to finish, instead of fixed 300 and 400 ms pauses, so a slow tab switch can't scan the previous screen.
+- The accessibility test also runs on the 360 px Android project, not only iPhone 15.
+- `CLAUDE.md` now says to merge through GitHub pull requests once checks pass and never push to `main`, matching `AGENTS.md`.
+
 ### Appearance: Match my phone, Light or Dark (2026-12-13 Manila) · branch `claude/theme-colour`
 
 Decision **D75**. No migration, server or money-rule change. New UI copy: the Appearance group with Match my phone, Light and Dark.
