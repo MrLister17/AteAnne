@@ -338,3 +338,37 @@ describe("saving a receipt twice", () => {
     expect(await db.receipt.count({ where: { eventId: ctx.eventId } })).toBe(1);
   });
 });
+
+describe("reading while others write", () => {
+  it("event views stay readable and consistent while cash confirmations re-plan the bill", async () => {
+    const t = await frozenPair();
+    let stop = false;
+    const failures: string[] = [];
+    let reads = 0;
+    const reader = async (p: Person) => {
+      while (!stop) {
+        try {
+          const v = await app.queries.view(p.actorId, t.eventId);
+          // Whatever moment the read lands on, balances still sum to zero.
+          expect(v.balances.reduce((a, b) => a + BigInt(b.remaining ?? "0"), 0n)).toBe(0n);
+          reads++;
+        } catch (e) {
+          failures.push(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+        }
+      }
+    };
+    const readers = [t.Ana, t.Ben, t.Ana, t.Ben].map(reader);
+    for (let i = 0; i < 8; i++) {
+      const { reportId } = await app.cash.report(t.Ana.actorId, t.eventId, { recipientMemberId: t.Ben.memberId, amount: "1000", idempotencyKey: `cash-loop-${i}-key` });
+      await app.cash.verify(t.Ben.actorId, reportId);
+      if (i % 2) await app.cash.reverse(t.Ben.actorId, reportId, { reason: "Wrong envelope" });
+    }
+    stop = true;
+    await Promise.all(readers);
+    expect(failures).toEqual([]);
+    expect(reads).toBeGreaterThan(0);
+    // 4 confirmations stand: Ana's PHP 500 debt is down to PHP 460.
+    const edges = (await app.queries.view(t.Ana.actorId, t.eventId)).settlement!.edges;
+    expect(edges.map((e) => e.amount)).toEqual(["46000"]);
+  });
+});
