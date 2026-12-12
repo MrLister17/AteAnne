@@ -1,5 +1,20 @@
 # Test report
 
+## Event view conditional GET, D73 (2026-12-12 Manila)
+
+Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), branch `improve/event-view-etag`. No production data was touched.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:reference` | Passed |
+| `npm run lint` | No errors (one warning, in a local-only Playwright config that isn't committed) |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 27 files, 376 passed (358 before, plus 18 in `conditional-get.test.ts`) |
+| `npm run test:integration` | 23 files, 135 passed (127 before, plus 8 in `event-view-etag.test.ts`) |
+| `npm run build` | Passed |
+| Browser tests, local Chromium on port 3100 | Full suite 93 passed (92 before, plus `refresh.spec.ts`); `refresh`, `home` and `layout` together 27 passed |
+| Local production build, by hand | First load: 200 with an ETag and `Cache-Control: private, no-store, max-age=0`. The same ETag sent back: 304 with no body and the same headers, also with gzip. A stale ETag: 200. A six-person dinner with six receipts of five lines: 30,729 bytes uncompressed for a full answer, 0 for a 304. One client, 60 requests in a row: median 10.1 ms full, 7.3 ms for a 304 |
+
 ## Ready for many people at once, v0.11.0 (2026-12-12 Manila)
 
 Local, Node 22, PostgreSQL 16, on the combined branch `improve/ready-for-many-users`:

@@ -1,6 +1,14 @@
 # Handoff
 
-_Last updated: 2026-12-12 Manila (D72)_
+_Last updated: 2026-12-12 Manila (D73)_
+
+## Event view conditional GET (D73, unreleased)
+
+- `route(handler, { etag: true })` in `src/server/http/route.ts` adds a strong ETag to a GET's JSON body and answers a matching `If-None-Match` with a 304 and no body. Only `GET /api/events/:eventId` opts in. The tag mixes in the actor and the acting-as guest; keep that if you change it.
+- The tag is made from the finished body of each request, so it is safe for any GET handler that returns plain data. A body that changes on every call (a timestamp) just never gets a 304. A handler that returns its own `Response` is left alone.
+- On the phone, `api.getIfChanged` (`src/ui/api.ts`) is used only by `fetchView` in `src/ui/event/EventApp.tsx`. It keeps up to 8 answers per acting-as person and URL and returns the same object on a 304, so `LastShown` (`src/ui/net/lastShown.ts`) skips the re-render. Plain `api.get` never sends validators. The service worker leaves `/api/` alone, so it doesn't interfere.
+- Not done: a version stamp that skips building the view. The view also depends on the exchange-rate table, the Manila date, days left before deletion, settings and writes outside the event lock (the receipt scan audit entry), so a stamp can't be proven complete without triggers on about 20 tables. Read D73 before trying again.
+- Not checked from this session: 304s through Vercel's edge. After a deploy, watch one event screen's refresh in the browser's network panel: expect 304 with no body while nothing changes, and 200 after a change.
 
 ## Ready for many people (D72, v0.11.0)
 
@@ -9,7 +17,7 @@ _Last updated: 2026-12-12 Manila (D72)_
 - New receipts take an optional `idempotencyKey`; the editor sends one per draft. Replays reuse `QuickSplitSave` with scope `rcpt:<hash of event id>`.
 - Load test: `scripts/load-test.mjs` (with `scripts/latency-proxy.mjs`) against a local production build. Never point it at production.
 - `npm run db:seed` works with the current Add & claim flow again and ends in Pay.
-- Still open: per-IP limits may affect people sharing a carrier address; watch for 429s in the pilot. A cheap version check on `GET /api/events/:id` would cut polling load further.
+- Still open: per-IP limits may affect people sharing a carrier address; watch for 429s in the pilot. A cheap version check on `GET /api/events/:id` would cut polling load further (D73 added a conditional GET instead; see above for why the version check wasn't done).
 
 ## Browser-first onboarding and sample (D71)
 

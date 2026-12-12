@@ -246,6 +246,7 @@ Always run the checks in [section 10](#10-tests-and-checks) before pushing.
 | **VAT-discount auto-fix behaviour** | `ReceiptDraftNormalizer.ts` (`isVatGrossUp`, exactly 12%), then update `tests/unit/receipt-draft.test.ts` |
 | **Add a field to the database** | ① edit `prisma/schema.prisma` ② `npx prisma migrate dev --name what_you_changed` ③ use it in the service ④ expose it in `EventViewBuilder.ts` ⑤ show it in the UI. Production applies the migration automatically on the next deploy. |
 | **Add an API endpoint** | Create `src/app/api/.../route.ts` using `route(async (ctx) => …)` and call a service method. Put rules in a service or domain class, not the route. |
+| **Let a GET answer 304 when nothing changed** | Pass `{ etag: true }` as the second argument of `route()` and read it on the phone with `api.getIfChanged` (D73). Only the event view does this now. |
 | **Add a new receipt scanner** (another AI) | Write a class implementing `ReceiptReader` (see `GroqReceiptReader.ts`), then add it to `chooseReceiptReader()` in `src/server/container.ts` |
 | **Security headers / CSP** | `next.config.ts` |
 | **Daily cleanup time** | `crons` in `vercel.json` (UTC; `17 19 * * *` = 03:17 Manila). The job also refreshes exchange rates and freezes bills that were only waiting for one. |
