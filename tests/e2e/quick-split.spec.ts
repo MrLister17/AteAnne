@@ -83,12 +83,14 @@ test("preview, recover, retry a selected split, and confirm a payment", async ({
     await expect(newPage.getByRole("checkbox", { name: /^You\b/ })).not.toBeChecked();
     await expect(newPage.getByRole("checkbox", { name: /^Anne\b/ })).toBeChecked();
     await expect(newPage.getByRole("checkbox", { name: /^Mark\b/ })).toBeChecked();
+    let quickPosts = 0;
+    newPage.on("request", (request) => { if (request.method() === "POST" && quickSplitPath.test(new URL(request.url()).pathname)) quickPosts++; });
     await newPage.getByRole("button", { name: "Save split", exact: true }).click();
-    await expect(newPage.getByText(/retry this split/)).toBeVisible();
-    expect(acceptedAt).not.toBeNull();
-    console.info(`[${testInfo.project.name}] Automated existing-event save for two took ${Math.round(acceptedAt! - warmStart)} ms`);
-    await newPage.getByRole("button", { name: "Save split", exact: true }).click();
+    // The keyed save retries by itself after the lost reply and the server replays it (D72), so nobody has to tap Save again.
     await expect(newPage.getByRole("heading", { name: "Dinner", exact: true })).toBeVisible();
+    expect(acceptedAt).not.toBeNull();
+    expect(quickPosts).toBe(2);
+    console.info(`[${testInfo.project.name}] Automated existing-event save for two took ${Math.round(acceptedAt! - warmStart)} ms`);
 
     const withTea: EventView = await (await installed.request.get(eventApi)).json();
     expect(withTea.receipts).toHaveLength(2);
