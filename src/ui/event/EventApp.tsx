@@ -17,6 +17,7 @@ import { TutorialButton } from "../tutorial/TutorialProvider";
 import { PersonScreen } from "./PersonScreen";
 import { everyoneAnswered } from "./todo";
 import { tabForNext } from "./next";
+import { startPolling } from "../net/poll";
 
 /** Increments per view request, so a slow older reply never overwrites a newer one (e.g. after switching who you act for). */
 let viewRequestSeq = 0;
@@ -248,12 +249,11 @@ function EventLoader({ eventId }: { eventId: string }) {
     };
   }, [reload, refreshQuietly]);
 
-  // Every 15 s while visible, until the event can no longer change (Done or cancelled).
+  // About every 15 s while visible and online, backing off after failures, until the event can no longer change (Done or cancelled).
   const settled = view ? view.event.phase === "DONE" || view.event.cancelled : false;
   useEffect(() => {
     if (settled) return;
-    const t = setInterval(() => document.visibilityState === "visible" && void refreshQuietly(), 15000);
-    return () => clearInterval(t);
+    return startPolling({ run: refreshQuietly, everyMs: 15000 });
   }, [settled, refreshQuietly]);
 
   // A remembered currency that no longer applies (e.g. the settle-up currency changed) falls back to the settle-up one.
