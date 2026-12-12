@@ -177,7 +177,7 @@ export default function Join() {
           {onCode && !isKey && (
             <p className="text-center text-[15px]">
               Already joined before?{" "}
-              <Link href="/recover" className="font-semibold text-violet underline underline-offset-2">
+              <Link href="/recover" className="inline-flex min-h-11 items-center font-semibold text-violet underline underline-offset-2">
                 Use your recovery key
               </Link>
             </p>
