@@ -1,6 +1,10 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72d)_
+_Last updated: 2026-12-13 Manila (D72e)_
+
+## Return wording (D72e)
+
+- “Give back” is a display hint on an existing transfer, not a different payment type. Wait for confirmation before following up on a partial return. Keep the original payment history and verify the language with a group.
 
 ## Denied refresh (D72d)
 

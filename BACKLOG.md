@@ -10,7 +10,6 @@ See open pull requests; each one's body names its claim.
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
-- **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
 - **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
@@ -39,6 +38,7 @@ See open pull requests; each one's body names its claim.
 
 ## Completed this session
 
+- **F8 Return-transfer wording** [claimed: chatgpt, 2026-12-13] in #13. Clearly attributable overpayments say “Give back” and pending returns wait for confirmation.
 - **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13] in #12. A denied event refresh hides the previous event and its sheets.
 - **F4 Coarse write limit** [claimed: chatgpt, 2026-12-13] in #11. One 120/min budget across events, sessions and guests per real actor.
 - **F2b Lazy Activity** [claimed: chatgpt, 2026-12-13] in #9. Only the open sheet reads the latest 40 actions.

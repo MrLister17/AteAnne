@@ -10,6 +10,10 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Explain a return after a correction (2026-12-13 Manila, #13)
+
+- When you owe money back to someone who overpaid you, Home, Pay and reminders now say “Give back”. A pending return shows how much was sent, without offering the same QR payment again.
+
 ### Hide private event details after a denied refresh (2026-12-13 Manila, #12)
 
 - If a refresh says the session or access is gone, the phone now clears the event and the open person sheet. Network interruptions still keep the last view with a warning.

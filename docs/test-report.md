@@ -1,5 +1,11 @@
 # Test report
 
+## Giving money back, F8 (2026-12-13 Manila)
+
+- The correction browser test starts with a confirmed PHP 50.00, corrects the dinner, checks “Give back” on Home and Pay and verifies that the original payment is still in history. A PHP 10.00 pending return hides the QR action and shows the sent amount. After confirmation the app shows only PHP 40.00 left.
+- Pure tests cover direct returns, cash and routed transfers, previous returns, mixed debt and the pause while cash is unresolved. Synthetic data only, not a pilot user study.
+- Reference, lint, types, 378 unit tests, 139 integration tests, production build and 105 Chromium tests at both phone sizes passed.
+
 ## Denied refresh (2026-12-13 Manila)
 
 - Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
