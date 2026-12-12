@@ -105,3 +105,12 @@ credit     = max(0, max(0, remaining) − max(0, expenseNet))
 - **At the freeze**, the residual positions are planned with `SettlementPlanner`. Each confirmed transfer is recorded once in `facts.carriedPayments`, with `source` and `reportId`. A correction rebuilds from raw nets plus all effective transfers, so cash is never counted twice.
 - **During Pay**, confirming cash (or undoing a confirmation) supersedes the active statement. The new statement copies its receipt facts, shares and locked rates, then plans the residual transfers again, all in one transaction. Example: after the freeze above, Tess hands Maya THB 5,000.00 against her THB 4,353.56 transfer. The new plan is Maya → Sam THB 265.52 and Maya → Tess THB 380.92.
 - **Another currency:** credit = convert(amount handed over) at today's locked ECB rate, half-up. There is no cap.
+
+## Deactivated members (D76)
+
+Deactivating someone writes no money row and changes no amount. Their merchant funding, claims, accepted equal shares, frozen shares, transfers and payment reports stay, keep their name (exports included) and keep counting.
+
+- **It waits first.** Refused while they still have to confirm a receipt they paid, accept (or have disagreed with) an equal share that includes them, finish or re-check claims, or while a receipt they paid or claimed from doesn't add up, or a payment report, cash report or dispute involving them waits for a decision. An item receipt they never answered doesn't wait: nothing on it is theirs.
+- **Equal splits keep the same divisor.** The sharers are everyone included who is active, plus anyone deactivated after accepting (`EqualReceiptSplit.sharers`), so nobody else's share moves when someone leaves.
+- **Held receipts stay as they are.** A receipt they paid or hold current claims on can't be edited or deleted afterwards, even by the organizer, so their amounts can't change without them. Other people still answer and change their own claims on it as usual, which can move how a shared line is split among its claimants, exactly as before.
+- **Open money stays owed.** A transfer to or from them can't be recorded in Hatian (no report to an inactive recipient, and they can no longer sign in to send one), so the done gate names it and the event can't be marked Done. Replanning after a confirmed cash payment keeps their remaining net unchanged.

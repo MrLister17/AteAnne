@@ -223,6 +223,8 @@ export class ReceiptService extends BaseService {
       const receipt = agg.receipt(receiptId);
       const isAuthor = receipt.authorMemberId === me.id;
       if (!isAuthor && !agg.isOwner(me.id)) throw new PermissionError("not_author", "Only the person who entered this receipt, or the organizer, can correct it");
+      // A new version would drop a deactivated person's claims or confirmed payment without them (D76).
+      agg.deactivation.assertReceiptChangeable(receipt.label, agg.inactiveHolders(receipt).map((m) => m.displayName));
       if (receipt.version !== data.expectedVersion) throw new ConflictError("stale_receipt", "Someone else changed this receipt, so reload it and re-apply your edit");
       if (data.equalSplit && !data.participantMemberIds && receipt.participantMemberIds.length) data.participantMemberIds = receipt.participantMemberIds;
       this.validatePayload(agg, data);
@@ -302,6 +304,7 @@ export class ReceiptService extends BaseService {
       this.assertCanEdit(agg, me);
       const receipt = agg.receipt(receiptId);
       if (receipt.authorMemberId !== me.id && !agg.isOwner(me.id)) throw new PermissionError("not_author", "Only the author or organizer can delete this receipt");
+      agg.deactivation.assertReceiptChangeable(receipt.label, agg.inactiveHolders(receipt).map((m) => m.displayName));
       await tx.receipt.delete({ where: { id: receiptId } });
       await this.bumpFinancial(tx, eventId);
       await this.audit(tx, eventId, me.id, "receipt.deleted", { receiptId, label: receipt.label });
@@ -426,7 +429,8 @@ export class ReceiptService extends BaseService {
         await tx.member.updateMany({ where: { id: { in: entryMemberIds } }, data: { entryComplete: true } });
       }
 
-      const funding = receipts.filter((r) => !agg.fundingAcknowledged(r)).map((r) => ({
+      // Only for payers still on the roster: a deactivated payer's own confirmation is the only one that counts (D76).
+      const funding = receipts.filter((r) => !agg.fundingAcknowledged(r) && agg.member(r.payerMemberId).active).map((r) => ({
         receiptId: r.id, memberId: r.payerMemberId, receiptVersion: r.version, amountCentavos: r.payableCentavos,
       }));
       if (funding.length) await tx.fundingAck.createMany({ data: funding });

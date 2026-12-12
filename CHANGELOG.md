@@ -10,6 +10,16 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Deactivate someone who has money in the event (2026-12-13 Manila) · branch `claude/deactivate-member`
+
+Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` already existed), and an event with nobody deactivated calculates exactly as before.
+
+- **People → a person → Deactivate.** Offered once someone can't simply be removed: they paid for, claimed from or answered a receipt, or everyone's here. The organizer can deactivate anyone but themselves; an admin only people added without a phone; nobody while acting for someone, and not in a Done event. The sheet says what changes and asks to tick "I understand this can’t be undone". While something still waits on the person (confirming a receipt they paid, an equal share, unfinished or outdated claims, a receipt of theirs that doesn't add up, a payment waiting for a decision), it lists that instead of offering the button. The person then shows as **Inactive**, and Activity says who deactivated whom.
+- **Access ends at once.** Their phone, their recovery key and anyone acting for them lose this event; their other events are untouched. A screen they still have open switches to "You can’t open this event here" on its next refresh (also after being removed, or when the event is deleted).
+- **The money stays exactly as it was.** Every receipt, item, share, payment and export row keeps their name and keeps counting, and an equal share they accepted stays theirs. A receipt they paid for or claimed from can no longer be edited or deleted. Money they owe or are owed stays on the bill but can't be recorded in Hatian, and Pay and the Done check say so ("Ana → Juan: PHP 500.00 can’t be recorded in Hatian because Juan was deactivated"). How such money is closed out is an open question for the owner (D76).
+- **API.** `POST /api/events/:eventId/members/:memberId/deactivate` with `{ "confirmed": true }` returns `{ phase }` (it can freeze the bill when that person was the last one waited on). Errors: 409 `deactivation_blocked` with `blockers`, 409 `cannot_deactivate_owner` or `event_done`, 403 `not_manager` or `owner_only`, 400 `acting_not_supported`. New elsewhere: 409 `receipt_locked` (edit or delete), 409 `recipient_inactive` (payment report), 409 `member_inactive` (a guest's access key), and in the view `members[].deactivationBlockers`, `receipts[].lockedBy` and `receipts[].splitMemberIds`.
+- **Checks.** Reference, lint, types, 394 unit tests (28 files) and 157 integration tests (26 files), the production build and all 105 Chromium cases (iPhone 15 and 360 px Android, `accessibility.spec.ts` included) passed locally. New: 18 unit tests, 18 integration tests (`deactivation.test.ts`, including a payment report racing the deactivation in both orders) and 6 browser cases (`deactivate.spec.ts`). See [`docs/test-report.md`](docs/test-report.md).
+
 ### Steadier accessibility checks and PR-only merges (2026-12-13 Manila) · branch `claude/review-followups`
 
 - From ChatGPT's reviews of #8 and #10. The accessibility browser test now waits for the tab to be the current one and for its own heading to show, then for animations to finish, instead of fixed 300 and 400 ms pauses, so a slow tab switch can't scan the previous screen.

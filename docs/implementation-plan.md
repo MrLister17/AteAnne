@@ -60,7 +60,7 @@ Decisions: D53–D57. Requirements: S9-01–S9-07. Follow-up after production nu
 
 ## Next (P1 backlog)
 
-1. Deactivate a member who has financial references (redact access, keep money). Gap from FR-18 / AT-19.
+1. ~~Deactivate a member who has financial references (redact access, keep money). Gap from FR-18 / AT-19.~~ Built (D76); closing out money owed by or to them is still open.
 2. Deletion after payments with every member's approval.
 3. Organizer correction *proposals* (accept/decline objects) instead of direct audited edits.
 4. Post-payment append-only bill corrections are included in Sprint S7 above.

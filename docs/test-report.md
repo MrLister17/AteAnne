@@ -1,5 +1,28 @@
 # Test report
 
+## Deactivating someone with money in the event, D76 (2026-12-13 Manila)
+
+Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), branch `claude/deactivate-member`. Synthetic data only; no production data was touched.
+
+After merging main (through #16, #18 and #21) into the branch: typecheck, 420 unit tests, 158 integration tests, the production build and all 120 Chromium cases passed, including the accessibility scan of People at both phone sizes. The deactivation branch's own refresh handling was dropped because #12 already clears the screen on 401, 403 and 404.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:reference` | Passed |
+| `npm run lint` | No errors (one warning, in a local-only Playwright config that isn't committed) |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 28 files, 394 passed (376 before, plus 14 in `deactivation-policy.test.ts` and 4 in `next-action.test.ts`) |
+| `npm run test:integration` | 26 files, 157 passed (139 before, plus 18 in `deactivation.test.ts`) |
+| `npm run build` | Passed; the new route `/api/events/[eventId]/members/[memberId]/deactivate` is listed |
+| Browser tests, local Chromium on port 3100 | Full suite 105 passed in 4.6 min (99 before, plus the 3 cases of `deactivate.spec.ts` on iPhone 15 and on 360 px Android); `accessibility.spec.ts` passed unchanged |
+
+- **Integration (`deactivation.test.ts`).** Through the real route: acting for a guest 400, an unconfirmed body 400, no session 401, a member who isn't a manager 403, the organizer 200. Access: the deactivated person's own signed-in session gets 404 on the event and on Activity, and their writes fail; joining again from the same browser gets 403 `member_inactive`; their recovery key gets 410 `member_inactive`; nobody can act for a deactivated guest or show their key; their other events still open. Money: calculation, balances and export are deep-equal before and after, an accepted equal share stays theirs through the freeze, and an item receipt they never answered doesn't hold up the freeze. What waits: the exact blocker wording, in the 409 and in the view, then deactivation once it's resolved. Held receipts refuse edit and delete, others don't. Paying: a report to them gets 409 `recipient_inactive`, cash to them is refused, other payments go through, and the Done check names the open money.
+- **Racing a payment.** One test holds the event row lock in a separate transaction so both orders happen for certain: deactivation first makes the payment report fail with `recipient_inactive` and writes no report; the report first makes deactivation fail with `deactivation_blocked` and leaves the person active. A free race, run three times, lets exactly one through each time. Deactivating someone while two other people settle up lets both through with no net amount moving.
+- **Mutation check.** With the recipient guard and the blocker list switched off by hand, 5 of the 18 integration tests failed; both were restored and the file passed again.
+- **Browser (`deactivate.spec.ts`).** An admin sees Deactivate only for a guest; the organizer first sees what's waiting (unfinished claims), then the confirmation with its checkbox, then **Inactive** in People and the line in Activity. The deactivated person's open page shows "You can’t open this event here" on its next refresh and after reloading, and the receipt they claimed from shows as locked to the organizer with no Edit, Correct or Delete. Touch targets of 44 px or more, no sideways scrolling, and axe (WCAG 2.2 AA tags) in light and dark mode for both sheet states.
+
+
+
 ## Accessibility test waits and PR-only merge note (2026-12-13 Manila)
 
 - Full browser suite on a fresh production build: 114 passed in 4.6 min (iPhone 15 and 360 px Android, including the accessibility spec at both sizes). `feedback.spec.ts` four times over: 56 passed. An earlier local run against a build left over from before #12 failed every denied-refresh case, which is why the fresh build matters.

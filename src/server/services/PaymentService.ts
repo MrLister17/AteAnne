@@ -119,6 +119,9 @@ export class PaymentService extends BaseService {
       }
       agg.machine.assertIn("SETTLING");
       const { snap, edge } = this.findEdge(agg, edgeId);
+      // Only the recipient can confirm money received, and a deactivated one never can again (D76).
+      const recipient = agg.member(edge.toMemberId);
+      if (!recipient.active) throw new ConflictError("recipient_inactive", `${recipient.displayName} was deactivated, so a payment to them can’t be confirmed in Hatian`);
       // While a cash payment awaits a decision, the plan may change under it: other payments pause (D64).
       if (agg.hasCashOutstanding()) throw new ConflictError("cash_outstanding", "Other payments are paused until the waiting cash payment is confirmed or sorted out");
       const ledger = agg.paymentLedger(snap)!;

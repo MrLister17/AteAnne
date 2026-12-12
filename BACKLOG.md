@@ -6,12 +6,13 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
+- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history. [claimed: claude, 2026-12-13]
+
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
-- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
 - **Several funders on one receipt** and pooled advances.
@@ -19,6 +20,7 @@ See open pull requests; each one's body names its claim.
 
 ## Done
 
+- **Appearance choice:** Match my phone, Light or Dark on the start screen (#16, D75).
 - **Dev tooling audit:** updated `cross-spawn`, `minimatch` and `typescript-eslint` in the lockfile (#18). One finding stays: `effect` inside the Prisma command-line tool, whose only fix is moving Prisma back to 6.x.
 - **F2a Lighter event-screen refreshes:** unchanged event views answer 304 (#7, D73).
 - **Accessibility check on every main screen:** axe WCAG 2.2 A/AA in the browser tests, light and dark (#10, D74).

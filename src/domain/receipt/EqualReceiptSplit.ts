@@ -13,6 +13,16 @@ export class EqualReceiptSplit {
     return this.allocator.allocate(payable, memberIds.map((key) => ({ key, weight: 1 })));
   }
 
+  /**
+   * Who shares a whole-receipt equal split: everyone in it (the people it
+   * names, or the whole roster), except someone deactivated before accepting.
+   * A deactivated person who accepted keeps that share (D76), so nobody
+   * else's share changes when their access ends.
+   */
+  sharers(candidates: readonly { id: string; active: boolean; accepted: boolean }[]): string[] {
+    return candidates.filter((c) => c.active || c.accepted).map((c) => c.id);
+  }
+
   issues(receipt: ReceiptInput): CalculationIssue[] {
     if (!receipt.equalSplit) return [];
     const members = receipt.equalSplit.memberIds;

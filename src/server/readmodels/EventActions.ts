@@ -72,5 +72,6 @@ export function eventActions(
       .map((r) => ({ id: r.id, from: r.senderMemberId, to: r.recipientMemberId, amount: r.amountCentavos, paid: paid(r), status: r.status, version: r.version, dispute: r.dispute })),
     withPaymentDetails,
     freezeBlockers: gates.freeze?.blockers ?? [],
+    payBlockers: agg.phase === "SETTLING" ? agg.deactivatedTransferNotes().map((n) => n.note) : [],
   });
 }

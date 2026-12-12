@@ -107,12 +107,14 @@ function ReceiptClaimer({ receipt: r, readOnly, onSaved }: { receipt: ReceiptVie
   const staleDraft = r.lines.some((l) => l.claims.some((c) => c.memberId === me.memberId && c.stale));
   const dirty = JSON.stringify(draft) !== JSON.stringify(Object.fromEntries(Object.entries(initial).filter(([, v]) => v > 0)));
   const active = view.members.filter((m) => m.active && includedInReceipt(r, m.id));
+  // Who shares an equal split: the server's list also keeps someone deactivated after accepting (D76).
+  const sharers = r.splitMemberIds ?? active.map((m) => m.id);
   const answered = active.filter((m) => r.acks.some((a) => a.memberId === m.id && a.kind && !a.stale));
   const agreed = active.filter((m) => r.acks.some((a) => a.memberId === m.id && a.kind === "FINISHED" && !a.stale));
   const notYet = active.filter((m) => !answered.includes(m)).map((m) => m.id);
   const waitingFor = notYet.filter((id) => id !== me.memberId);
   const waitingSummary = waitingFor.length <= 1 ? ` · waiting for ${namesList(waitingFor, name) || "you"}` : "";
-  const equalShare = r.equalSplit ? (new EqualReceiptSplit().totals(BigInt(r.payable), active.map((m) => m.id)).get(me.memberId) ?? 0n) : null;
+  const equalShare = r.equalSplit ? (new EqualReceiptSplit().totals(BigInt(r.payable), sharers).get(me.memberId) ?? 0n) : null;
   const itemShare = !r.equalSplit && view.calculation.ok && everyoneAnswered(view, r.id) ? view.calculation.receipts.find((x) => x.receiptId === r.id)?.shares.find((s) => s.memberId === me.memberId)?.total : null;
   const share = included ? equalShare ?? (itemShare ? BigInt(itemShare) : null) : null;
   // The same share in the settle-up currency: exact once the split calculates, else "≈" at the receipt's rate.
@@ -213,7 +215,7 @@ function ReceiptClaimer({ receipt: r, readOnly, onSaved }: { receipt: ReceiptVie
           </li>
         );
       })}
-      {r.equalSplit && <li className="px-1 text-[14px] text-muted">{active.length === 1 ? `Only ${name(active[0].id)} is included` : `Split equally among ${active.length} people (shares can differ by ${php(1n)})`}</li>}
+      {r.equalSplit && <li className="px-1 text-[14px] text-muted">{sharers.length === 1 ? `Only ${name(sharers[0])} is included` : `Split equally among ${sharers.length} people (shares can differ by ${php(1n)})`}</li>}
       {r.adjustments.length > 0 && (
         <li className="px-1">
           <Disclosure summary={`Discounts & charges (${r.adjustments.length})`}>
