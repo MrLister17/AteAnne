@@ -57,7 +57,7 @@ function setup(network: (url: string) => Response | Promise<Response>) {
   }
   /** Dispatch a fetch; returns the response, or null when the worker lets the browser handle it. */
   async function dispatch(url: string, init: { method?: string; mode?: string; preload?: Response } = {}) {
-    let responded: Promise<Response> | null = null;
+    let responded = null as Promise<Response> | null;
     const waits: Promise<unknown>[] = [];
     const request = { url: ORIGIN + url, method: init.method ?? "GET", mode: init.mode ?? "cors" };
     handlers.fetch({ request, preloadResponse: Promise.resolve(init.preload), respondWith: (p: Promise<Response>) => (responded = p), waitUntil: (p: Promise<unknown>) => waits.push(p) });
