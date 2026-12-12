@@ -16,7 +16,7 @@ export function PageShell({ title, back = "/", onBack, children }: { title?: str
               <Icon name="back" />
             </Link>
           )}
-          <h1 className="text-[20px] font-bold">{title}</h1>
+          <h1 className="min-w-0 flex-1 text-[20px] leading-tight font-bold break-words">{title}</h1>
         </header>
       )}
       {children}
@@ -29,9 +29,8 @@ export function Brand({ size = "lg" }: { size?: "lg" | "sm" }) {
     <div className="flex items-center gap-3">
       <img src="/icons/icon-192.png" alt="" width={size === "lg" ? 56 : 36} height={size === "lg" ? 56 : 36} className={size === "lg" ? "size-14 rounded-2xl" : "size-9 rounded-xl"} />
       <div>
-        <p className={`${size === "lg" ? "text-[28px]" : "text-[20px]"} leading-tight font-extrabold tracking-tight`}>
-          <span className="text-violet">Hatian</span>
-        </p>
+        {/* The brand is the page's main heading on Home and the offline page. */}
+        <h1 className={`${size === "lg" ? "text-[28px]" : "text-[20px]"} leading-tight font-extrabold tracking-tight text-violet`}>Hatian</h1>
         {size === "lg" && <p className="text-[15px] text-muted">Split the bill by what each person had</p>}
       </div>
     </div>

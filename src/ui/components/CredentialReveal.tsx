@@ -31,7 +31,7 @@ export function CredentialReveal({ recoveryKey, joinCode, onDone, doneLabel = "I
         <p className="text-[15px] text-muted">
           Gets you back in if you lose this phone, and it’s shown only once
         </p>
-        <p className="rounded-xl border border-dashed border-line bg-surface-2 p-3 font-mono text-[14px] break-all select-all" data-testid="recovery-key">
+        <p className="rounded-xl border border-dashed border-line-strong bg-surface-2 p-3 font-mono text-[14px] break-all select-all" data-testid="recovery-key">
           {recoveryKey}
         </p>
         <CopyButton text={recoveryKey} label="Copy recovery key" onCopied={() => setAck(true)} />

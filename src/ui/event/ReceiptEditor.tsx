@@ -428,7 +428,7 @@ export function ReceiptEditor({
                     <option value="SERVICE">Service charge</option>
                     <option value="CHARGE">Other charge</option>
                   </select>
-                  <button type="button" className="icon-btn icon-btn-danger ml-auto" aria-label="Remove" onClick={() => setD({ ...d, adjustments: d.adjustments.filter((_, j) => j !== i) })}>
+                  <button type="button" className="icon-btn icon-btn-danger ml-auto" aria-label={`Remove ${KIND_LABEL[a.kind].toLowerCase()} ${i + 1}`} onClick={() => setD({ ...d, adjustments: d.adjustments.filter((_, j) => j !== i) })}>
                     <Icon name="trash" size={20} />
                   </button>
                 </div>
@@ -579,7 +579,8 @@ function LineAmounts({ currency, index, line, shownTotal, invalid, onChange }: {
   const mismatch = !line.autoTotal && product !== null && typed !== null && typed !== product;
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-[60px_1fr_1fr] items-end gap-2">
+      {/* Phones: Qty and Price each share a row and Line total gets its own, so a 7-digit amount still fits at 360px. */}
+      <div className="grid grid-cols-[64px_minmax(0,1fr)] items-end gap-2 min-[420px]:grid-cols-[60px_minmax(0,1fr)_minmax(0,1fr)]">
         <label className="text-[13px] text-muted">
           Qty
           <input
@@ -596,10 +597,10 @@ function LineAmounts({ currency, index, line, shownTotal, invalid, onChange }: {
             <MoneyInput currency={currency} aria-label={`Item ${index + 1} price each`} value={line.unitPrice} onChange={(e) => onChange({ unitPrice: e.target.value })} />
           </div>
         </label>
-        <label className="text-[13px] text-muted">
+        <label className="col-span-2 text-[13px] text-muted min-[420px]:col-span-1">
           <span className="flex items-center gap-1">
             Line total
-            {derived && <span className="rounded-full bg-violet-soft px-1.5 text-[11px] font-semibold text-violet">auto</span>}
+            {derived && <span className="rounded-full bg-violet-soft px-1.5 text-[12px] font-semibold text-violet">auto</span>}
           </span>
           <div className="mt-1">
             <MoneyInput

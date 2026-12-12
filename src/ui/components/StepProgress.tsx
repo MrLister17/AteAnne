@@ -12,7 +12,7 @@ export function StepProgress({ step, total }: { step: number; total: number }) {
         className="flex flex-1 gap-1.5"
       >
         {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-violet" : "bg-line"}`} />
+          <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-violet" : "bg-line-strong"}`} />
         ))}
       </div>
       <span aria-hidden className="tnum text-[13px] text-muted">

@@ -107,8 +107,9 @@ function EdgeHeader({ edge, title }: { edge: EdgeView; title?: string }) {
   const { name, currency } = useEvent();
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 truncate font-semibold">
+      {/* Wraps rather than truncates: with a long name, the amount at the end is the part that matters. */}
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 font-semibold break-words">
           {title ?? (
             <>
               {name(edge.from)} <span className="text-muted">→</span> {name(edge.to)}
@@ -154,7 +155,7 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
             <div className="mt-1 space-y-2">
               {instr.acceptsCash && (
                 <p className="flex items-start gap-2">
-                  <Icon name="cash" size={18} className="mt-0.5 text-receive" /> Cash{instr.cashNote ? ` — ${instr.cashNote}` : ""}
+                  <Icon name="cash" size={18} className="mt-0.5 shrink-0 text-receive" /> Cash{instr.cashNote ? ` — ${instr.cashNote}` : ""}
                 </p>
               )}
               {qr && (
@@ -183,7 +184,7 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
                 role="radio"
                 aria-checked={payIn === c}
                 onClick={() => setChosen(c)}
-                className={`min-h-11 rounded-full border px-4 text-[15px] font-semibold ${payIn === c ? "border-violet bg-violet text-violet-ink" : "border-line bg-surface active:bg-surface-2"}`}
+                className={`min-h-11 rounded-full border px-4 text-[15px] font-semibold ${payIn === c ? "border-violet bg-violet text-violet-ink" : "border-field-line bg-surface active:bg-surface-2"}`}
               >
                 {currencyInfo(c).symbol} {currencyInfo(c).name}
               </button>

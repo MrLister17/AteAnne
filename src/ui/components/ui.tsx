@@ -187,12 +187,12 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "viol
     receive: "bg-receive-soft text-receive",
     pay: "bg-pay-soft text-pay",
     warn: "bg-warn-soft text-warn",
-    coral: "bg-coral-soft text-coral",
+    coral: "bg-coral-soft text-coral-ink",
   };
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${tones[tone]}`}>{children}</span>;
 }
 
-const AVATAR_TONES = ["bg-violet-soft text-violet", "bg-coral-soft text-coral", "bg-receive-soft text-receive", "bg-warn-soft text-warn"];
+const AVATAR_TONES = ["bg-violet-soft text-violet", "bg-coral-soft text-coral-ink", "bg-receive-soft text-receive", "bg-warn-soft text-warn"];
 
 export function Avatar({ name, seq = 0, size = 36 }: { name: string; seq?: number; size?: number }) {
   return (
@@ -232,8 +232,9 @@ export function BalanceBanner({ net, caption, estimate, display, exact, label }:
       <div className="tnum mt-1 text-[32px] leading-tight font-bold break-words">
         {signed(b.sign, display ?? phpAbs(net))}
       </div>
-      {exact && <p className="tnum text-[15px] font-semibold opacity-90">{exact}</p>}
-      {caption && <p className="mt-1 text-[14px] opacity-80">{caption}</p>}
+      {/* Full colour, not faded: faded green or red on its soft background drops below 4.5:1. Weight carries the hierarchy. */}
+      {exact && <p className="tnum text-[15px] font-medium">{exact}</p>}
+      {caption && <p className="mt-1 text-[14px]">{caption}</p>}
     </div>
   );
 }
@@ -404,7 +405,8 @@ export function Sheet({
               )}
             </div>
           </header>
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          {/* Without a footer, the last control still clears the iPhone home indicator. */}
+          <div className={`flex-1 overflow-y-auto overscroll-contain px-4 pt-4 ${footer ? "pb-4" : "pb-[calc(1rem+var(--safe-bottom))]"}`}>
             {children}
           </div>
           {footer && (
@@ -499,7 +501,7 @@ function ToastView({ toast: t, onDismiss }: { toast: Toast; onDismiss: () => voi
   return (
     <div
       onClick={onDismiss}
-      className={`pointer-events-auto flex max-w-[480px] items-start gap-2.5 rounded-2xl px-4 py-3 text-[15px] font-medium shadow-lg ${t.tone === "error" ? "animate-shake bg-pay text-white dark:text-black" : "animate-sheet bg-ink text-bg"}`}
+      className={`pointer-events-auto flex max-w-[480px] items-start gap-2.5 rounded-2xl px-4 py-3 text-[15px] font-medium shadow-lg ${t.tone === "error" ? "animate-shake bg-pay text-pay-ink" : "animate-sheet bg-ink text-bg"}`}
     >
       <Icon name={t.tone === "error" ? "alert" : "check"} size={20} className="mt-px shrink-0" />
       <span>{t.text}</span>

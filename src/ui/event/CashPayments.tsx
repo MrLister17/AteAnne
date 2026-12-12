@@ -174,9 +174,9 @@ function CashRow({ report: c }: { report: CashView }) {
   const canUndo = c.to === me.memberId && c.status === "VERIFIED" && !c.reversal && event.phase !== "DONE" && !event.cancelled;
   return (
     <li className="rounded-xl border border-line p-3 text-[15px]" data-testid="cash-row">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate">
-          {name(c.from)} → {name(c.to)} · <b className="tnum">{cashSent(c, currency)}</b>
+      <div className="flex items-start gap-2">
+        <span className="min-w-0 flex-1 break-words">
+          {name(c.from)} → {name(c.to)} · <b className="tnum whitespace-nowrap">{cashSent(c, currency)}</b>
         </span>
         {status}
       </div>

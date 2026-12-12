@@ -9,7 +9,7 @@ import { parseQuickSplitDraft } from "@/domain/receipt/QuickSplitDraft";
 import { api, ApiError, newIdempotencyKey } from "../api";
 import { CredentialReveal } from "../components/CredentialReveal";
 import { PageShell } from "../components/Shell";
-import { ActionError, Button, Card, Field, Notice } from "../components/ui";
+import { ActionError, Button, Card, Disclosure, Field, Notice } from "../components/ui";
 import { actionErrorMessage, type View } from "../event/EventContext";
 import { toMinor } from "../format";
 import { InstallFirst } from "../pwa/InstallFirst";
@@ -278,7 +278,7 @@ function Composer({ view, line, setLine, lockEvent }: {
         ) : (
           <Card className="space-y-3">
             <p>Open People and choose Your profile &amp; access to make a new recovery key for this event</p>
-            <Link className="btn border border-line bg-surface w-full" href={eventUrl}>Open my event</Link>
+            <Link className="btn btn-secondary w-full" href={eventUrl}>Open my event</Link>
           </Card>
         )}
       </div>
@@ -327,15 +327,12 @@ function Composer({ view, line, setLine, lockEvent }: {
                 <Field label="Your name">
                   {(field) => <input {...field} className="field" autoComplete="nickname" maxLength={40} value={organizer} onChange={(event) => { setOrganizer(event.target.value); setError(""); }} />}
                 </Field>
-                <details>
-                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-violet">Event name and purchase date</summary>
-                  <div className="mt-2 space-y-3">
-                    <Field label="Event name">
-                      {(field) => <input {...field} className="field" value={eventTitle} maxLength={80} onChange={(event) => { setEventTitle(event.target.value); setError(""); }} />}
-                    </Field>
-                    <PurchaseDate value={review.date} min={oldestDate} max={dateToday} onChange={(date) => patch({ date })} />
-                  </div>
-                </details>
+                <Disclosure summary="Event name and purchase date">
+                  <Field label="Event name">
+                    {(field) => <input {...field} className="field" value={eventTitle} maxLength={80} onChange={(event) => { setEventTitle(event.target.value); setError(""); }} />}
+                  </Field>
+                  <PurchaseDate value={review.date} min={oldestDate} max={dateToday} onChange={(date) => patch({ date })} />
+                </Disclosure>
                 <div className="space-y-2 border-t border-line pt-3">
                   <Field label="Add a guest" hint="You can manage guests and give each person their own access key later">
                     {(field) => <div className="flex gap-2">
@@ -346,7 +343,7 @@ function Composer({ view, line, setLine, lockEvent }: {
                   </Field>
                   {roster.filter((person) => person.id !== self).map((person) => (
                     <div key={person.id} className="flex min-h-11 items-center justify-between gap-2">
-                      <span className="break-all text-[15px]">{person.name}</span>
+                      <span className="min-w-0 text-[15px] break-words">{person.name}</span>
                       <button type="button" className="min-h-11 shrink-0 px-2 text-[14px] font-semibold text-violet" aria-label={`Remove guest ${person.name}`} onClick={() => removeGuest(person)}>Remove</button>
                     </div>
                   ))}
@@ -380,10 +377,9 @@ function Composer({ view, line, setLine, lockEvent }: {
                 {selectedPeople.length === 1 && selectedPeople[0].id === review.payer && <p className="text-[14px] text-muted">The payer covers the full amount and nobody owes a share</p>}
               </div>
               {view && (
-                <details>
-                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-violet">Purchase date</summary>
+                <Disclosure summary="Purchase date">
                   <PurchaseDate value={review.date} min={oldestDate} max={dateToday} onChange={(date) => patch({ date })} />
-                </details>
+                </Disclosure>
               )}
             </fieldset>
           </Card>

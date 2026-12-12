@@ -68,7 +68,7 @@ for (const outcome of ["accepted", "dismissed"] as const) test(`native install r
   await expect(page.getByRole("button", { name: "Install Hatian", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Install Hatian", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: outcome === "accepted" ? "Added! Open Hatian from your Home Screen" : "Installation was cancelled" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: outcome === "accepted" ? "Added, so open Hatian from your Home Screen" : "Installation was cancelled" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-prompt-calls", "1");
   await expect(page.getByRole("link", { name: /^Join with a code/ })).toBeVisible();
   await context.close();
