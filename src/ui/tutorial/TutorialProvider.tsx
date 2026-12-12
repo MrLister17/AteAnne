@@ -79,7 +79,7 @@ function Walkthrough({ onClose }: { onClose: () => void }) {
           </div>
           <div className="flex gap-1" aria-hidden>
             {TUTORIAL_STEPS.map((s, n) => (
-              <span key={s.id} className={`h-1.5 flex-1 rounded-full ${n <= i ? "bg-violet" : "bg-line"}`} />
+              <span key={s.id} className={`h-1.5 flex-1 rounded-full ${n <= i ? "bg-violet" : "bg-line-strong"}`} />
             ))}
           </div>
         </header>

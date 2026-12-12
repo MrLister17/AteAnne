@@ -398,7 +398,8 @@ export function Sheet({
               )}
             </div>
           </header>
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          {/* Without a footer, the last control still clears the iPhone home indicator. */}
+          <div className={`flex-1 overflow-y-auto overscroll-contain px-4 pt-4 ${footer ? "pb-4" : "pb-[calc(1rem+var(--safe-bottom))]"}`}>
             {children}
           </div>
           {footer && (
