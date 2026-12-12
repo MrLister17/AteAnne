@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "../api";
+import { ReasonAction } from "./ReasonAction";
 import { Icon } from "../components/Icon";
 import { ActionError, Badge, BalanceBanner, Button, Card, CopyButton, Disclosure, Field, MoneyInput, Notice, Progress, SectionTitle, Sheet } from "../components/ui";
 import { money, timeAgo, toMinor, toMinorInput } from "../format";
@@ -515,18 +516,14 @@ function ReportRow({ edge, report: r, role }: { edge: EdgeView; report: ReportVi
         </Button>
       )}
       {role === "recipient" && r.status === "VERIFIED" && !r.reversal && event.phase === "SETTLING" && (
-        <Button
-          variant="tonal"
-          className="mt-2"
-          busyLabel="Saving…"
-          onClick={() => {
-            const reason = prompt("You can undo your confirmation once, before the event is Done (it fixes the record and isn’t a refund)\n\nReason:");
-            if (!reason || reason.trim().length < 3) return;
-            return act(() => api.post(`/api/payments/${r.id}/reverse`, { reason }), "Undone, the amount is open again");
-          }}
-        >
-          I confirmed this by mistake
-        </Button>
+        <ReasonAction
+          label="I confirmed this by mistake"
+          title="Undo confirmation"
+          warning="You can undo a confirmation once before the event is Done, which fixes the record but does not refund money"
+          confirm="Undo confirmation"
+          success="Undone, the amount is open again"
+          save={(reason) => api.post(`/api/payments/${r.id}/reverse`, { reason })}
+        />
       )}
     </li>
   );

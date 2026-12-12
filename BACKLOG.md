@@ -35,8 +35,15 @@ See open pull requests; each one's body names its claim.
 - **Object storage** for private files (an S3-compatible bucket costs money).
 - **Web push notifications** need a push service and people's opt-in.
 
+## Before taking the remaining items
+
+- **F3 / F5:** follow the [S9 measurement gates](docs/sprint-s9-plan.md). Check QR reads and decide whether an image may outlast access by ten minutes. Establish the orphan count and ask before deleting records, including any attached Quick Split retry state.
+- **Payment and correction policy:** no deletion after payments without an explicit retention decision. Agree on who can approve a correction, how changes invalidate votes and how history is retained before replacing audited edits. Multiple funders and pooled advances are outside [v1 scope](docs/requirements.md) and need allocation rules from Yvan.
+- **Layout work:** finish the theme change in #16 before applying #14 or Apple startup links to the same root layout.
+
 ## Completed this session
 
+- **F6 Reason sheets** [claimed: chatgpt, 2026-12-13] in #20. Correcting a bill and undoing either kind of confirmation now use labelled sheets ([S9 follow-up](docs/sprint-s9-plan.md)).
 - **Quick split recovery after a retry** [claimed: chatgpt, 2026-12-13] in #17. No automatic rotation; an explicit replacement is protected against delayed replies.
 - **F8 Return-transfer wording** [claimed: chatgpt, 2026-12-13] in #13. Clearly attributable overpayments say “Give back” and pending returns wait for confirmation.
 - **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13] in #12. A denied event refresh hides the previous event and its sheets.

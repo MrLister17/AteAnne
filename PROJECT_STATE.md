@@ -6,4 +6,6 @@
 - F4 (#11) adds one shared limit for writes without changing the financial and IP rules. A denied refresh clears the displayed event (#12). F3 needs a privacy decision before any post-revocation cache window.
 - #13 (F8) distinguishes a direct return after a corrected bill from a fresh payment. This does not change any balances, transfer order or payment history.
 - After a retried Quick Split, keep an existing recovery key or confirm a replacement on the same screen (#17). A late request cannot silently replace the newest key from that screen.
+- F6 (#20) collects correction and reversal reasons in the app rather than browser prompts. The existing permission gates and immutable settlement history still apply.
+- Check the [dated handoff](docs/handoff/2026-12-13-chatgpt.md) for the layout dependency, Claude’s claims and owner decisions.
 - Production health and deployed revisions are recorded on each merged PR. No private live event is used for testing.

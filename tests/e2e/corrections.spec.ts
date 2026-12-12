@@ -52,8 +52,36 @@ test("corrects a reported bill and shows a return transfer with original payment
   await expect(markPage.getByRole("button", { name: "Correct the bill" })).toBeHidden();
   await markPage.getByText("Something wrong with the bill?", { exact: true }).click();
   await expect(markPage.getByRole("button", { name: "Correct the bill" })).toBeVisible();
-  markPage.once("dialog", (dialog) => dialog.accept("Juan did not eat this meal"));
-  await markPage.getByRole("button", { name: "Correct the bill" }).click();
+  const correct = markPage.getByRole("button", { name: "Correct the bill", exact: true });
+  const sheet = markPage.getByRole("dialog", { name: "Correct the bill" });
+  const reason = sheet.getByLabel("Reason", { exact: true });
+  const reopen = sheet.getByRole("button", { name: "Reopen the bill" });
+  let attempts = 0;
+  markPage.on("request", (req) => {
+    if (req.method() === "POST" && req.url().endsWith(`${eventPath}/phase`)) attempts++;
+  });
+  await correct.focus();
+  await correct.press("Enter");
+  await expect(reopen).toBeDisabled();
+  await expect(reason).toHaveAttribute("maxlength", "300");
+  await reason.fill("  ab ");
+  await expect(reopen).toBeDisabled();
+  await markPage.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(correct).toBeFocused();
+  expect(attempts).toBe(0);
+  await correct.click();
+  await expect(reason).toHaveValue("");
+  await reason.fill("Juan did not eat this meal");
+  await markPage.route(`**${eventPath}/phase`, (route) => route.fulfill({
+    status: 409, json: { error: { code: "busy", message: "Try again in a moment" } },
+  }), { times: 1 });
+  await reopen.click();
+  await expect(sheet.getByRole("alert")).toContainText("Try again in a moment");
+  await expect(reason).toHaveValue("Juan did not eat this meal");
+  await reopen.click();
+  await expect(sheet).toBeHidden();
+  expect(attempts).toBe(2);
   // Back to "Add & claim"; a corrected bill waits for the organizer instead of re-freezing by itself.
   await expect(markPage.getByText("Step 1 of 3 · Add & claim")).toBeVisible();
   await expect(markPage.getByText("Fix the bill, then freeze it again")).toBeVisible();
@@ -93,6 +121,22 @@ test("corrects a reported bill and shows a return transfer with original payment
   await tab(markPage, "Pay");
   await expect(markPage.getByText("Give back PHP 40.00 to Juan", { exact: true })).toBeVisible();
   await expect(payByQr).toBeVisible();
+  // Only the recipient can undo a confirmation, and the original report is still visible.
+  await markPage.locator("summary").filter({ hasText: "See payments" }).first().click();
+  await expect(markPage.getByRole("button", { name: "I confirmed this by mistake" })).toHaveCount(0);
+  const juanPage = await juan.newPage();
+  await juanPage.goto(`/e/${created.eventId}`);
+  await tab(juanPage, "Pay");
+  await juanPage.locator("summary").filter({ hasText: "See payments" }).first().click();
+  await juanPage.getByRole("button", { name: "I confirmed this by mistake" }).click();
+  const undo = juanPage.getByRole("dialog", { name: "Undo confirmation" });
+  await expect(undo).toContainText("does not refund money");
+  await expect(undo.getByLabel("Reason")).toHaveAttribute("maxlength", "200");
+  await undo.getByLabel("Reason").fill("  Wrong confirmation  ");
+  await undo.getByRole("button", { name: "Undo confirmation" }).click();
+  await expect(undo).toBeHidden();
+  await expect(juanPage.getByText("Undone by Juan: Wrong confirmation")).toBeVisible();
+  expect((await view()).settlement!.edges[0]).toMatchObject({ outstanding: "5000", verified: "0" });
   await mark.close();
   await juan.close();
 });

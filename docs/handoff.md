@@ -1,6 +1,10 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72f)_
+_Last updated: 2026-12-13 Manila (D72g)_
+
+## Reason sheets (D72g)
+
+- Bill correction keeps the original financial version. Both ordinary and cash payment reversals keep their original IDs. If a version changes, reopen the sheet only after checking the updated bill. See the [session note](handoff/2026-12-13-chatgpt.md) for outstanding decisions.
 
 ## Quick Split retry (D72f)
 

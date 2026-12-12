@@ -1,5 +1,11 @@
 # Test report
 
+## Correction and reversal sheets, F6 (2026-12-13 Manila)
+
+- The two phone projects exercised Escape and restored focus, no write on cancel, short reason validation, a 409 with the draft intact and a successful retry on a synthetic bill.
+- Undid a PHP 10.00 return confirmation and checked PHP 50.00 was again outstanding. Undid Tess’s THB 5,000.00 handoff and compared the original shares, remaining balances and transfer amounts with the new settlement. The sender could not undo the recipient’s confirmation.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 browser tests passed. Real phones, physical payment transfers and private production records were not tested.
+
 ## Recovering a retried Quick Split (2026-12-13 Manila)
 
 - With synthetic events, dropped the successful save reply and the first confirmed replacement reply. Verified a single split, no key on replay, no rotation on cancel, no old-key advice after an uncertain response and a 409 before a fresh confirmation. The new key recovered the original member from a second browser.
