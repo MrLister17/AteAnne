@@ -10,6 +10,15 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Limit repeated changes across events (2026-12-13 Manila, #11)
+
+- Actions by the same account now share a 120-request, one-minute write limit, including actions on behalf of guests. A blocked write returns 429 with the wait time. Checks for particular actions still apply, and reads remain available.
+
+### People → Activity on demand (2026-12-13 Manila, #9)
+
+- The event screen no longer queries or downloads recent actions on every refresh. Open Activity to see the latest 40, newest first. Closing the sheet stops its refreshes.
+- Activity checks membership and guest authority before returning a list or 304. No schema, ledger, payment or retention change.
+
 ### Event screen refresh skips unchanged views (2026-12-12 Manila) · branch `improve/event-view-etag`
 
 Decision **D73**. No migration, money-rule or UI copy change.

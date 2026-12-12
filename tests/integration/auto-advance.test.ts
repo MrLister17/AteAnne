@@ -89,6 +89,6 @@ describe("closing a paid event", () => {
     expect(result.closedEvents).toBe(1);
     const done = await view(ctx);
     expect(done.event.phase).toBe("DONE");
-    expect(done.audit.find((a) => a.type === "phase.changed")?.actorMemberId).toBeNull();
+    expect((await app.queries.activity(ctx.owner, ctx.eventId)).find((a) => a.type === "phase.changed")?.actorMemberId).toBeNull();
   });
 });

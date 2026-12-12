@@ -209,7 +209,7 @@ describe("changing the settle-up currency (D59)", () => {
     const snacks = view.receipts.find((r) => r.id === t.snacks)!;
     expect(snacks.rate).toMatchObject({ base: "PHP", quote: "THB", date: today });
     expect(view.receipts.find((r) => r.id === t.breakfast)!.rate).toBeNull();
-    expect(view.audit.some((a) => a.type === "event.currency_changed")).toBe(true);
+    expect((await app.queries.activity(t.mark.actorId, t.eventId)).some((a) => a.type === "event.currency_changed")).toBe(true);
     await app.events.setCurrency(t.mark.actorId, t.eventId, { currency: "PHP", expectedFinancialVersion: await v() });
 
     await app.events.lockRoster(t.mark.actorId, t.eventId);

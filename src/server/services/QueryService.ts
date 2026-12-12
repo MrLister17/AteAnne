@@ -1,3 +1,5 @@
+import { GuestPolicy } from "@/domain/event/GuestPolicy";
+import { NotFoundError } from "../http/HttpError";
 import type { Db } from "../db";
 import { EventRepository } from "../aggregate/EventRepository";
 import { EventViewBuilder } from "../readmodels/EventViewBuilder";
@@ -39,6 +41,43 @@ export class QueryService {
     const by = agg.memberForActor(actorId);
     const me = agg.subjectFor(by, asMemberId);
     return this.views.build(agg, me, by);
+  }
+
+  /** Recent actions only, without loading the event's receipts or payment history. */
+  async activity(caller: Caller, eventId: string) {
+    const { actorId, asMemberId } = callerParts(caller);
+    const viewer = { actorId, active: true };
+    const event = await this.db.event.findFirst({
+      where: { id: eventId, members: { some: viewer } },
+      select: {
+        ownerMemberId: true,
+        members: {
+          where: asMemberId ? { OR: [viewer, { id: asMemberId }] } : viewer,
+          select: { actorId: true, id: true, active: true, managed: true, isAdmin: true },
+        },
+        audit: {
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 40,
+          select: { id: true, actorMemberId: true, type: true, createdAt: true, detail: true },
+        },
+      },
+    });
+    const by = event?.members.find((m) => m.actorId === actorId && m.active);
+    if (!event || !by) throw new NotFoundError("Event not found");
+    if (asMemberId) {
+      const subject = event.members.find((m) => m.id === asMemberId);
+      if (!subject) throw new NotFoundError("Member not found");
+      new GuestPolicy(event.ownerMemberId).assertCanActFor(by, subject);
+    }
+    // Only the two attribution fields reach the sheet, not the rest of the audit detail.
+    return event.audit.map(({ id, actorMemberId, type, createdAt, detail }) => {
+      const d = detail && typeof detail === "object" && !Array.isArray(detail) ? detail : {};
+      return {
+        id, actorMemberId, type, createdAt: createdAt.toISOString(),
+        onBehalfOf: typeof d.onBehalfOf === "string" ? d.onBehalfOf : null,
+        forMemberId: type === "member.access_reissued" && typeof d.memberId === "string" ? d.memberId : null,
+      };
+    });
   }
 
   /** Manual-record export (JSON or CSV). Excludes credentials, images and asset URLs. */
@@ -145,3 +184,5 @@ export class QueryService {
     return { body: csv, contentType: "text/csv; charset=utf-8", filename: `hatian-${slug}.csv` };
   }
 }
+
+export type EventActivity = Awaited<ReturnType<QueryService["activity"]>>;
