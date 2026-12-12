@@ -76,7 +76,7 @@ export function PersonScreen({ memberId, onClose }: { memberId: string; onClose:
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-[520px] flex-1 overflow-y-auto px-5 pt-6 pb-10">
+        <div className="mx-auto w-full max-w-[520px] flex-1 overflow-y-auto px-5 pt-6 pb-[calc(2.5rem+var(--safe-bottom))]">
           <div className="flex items-center gap-4">
             <Avatar name={person.displayName} seq={person.seq} size={64} />
             <div className="min-w-0">

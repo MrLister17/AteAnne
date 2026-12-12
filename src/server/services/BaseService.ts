@@ -6,6 +6,27 @@ import { SettlementPlanner } from "@/domain/settlement/SettlementPlanner";
 import type { Db, Tx } from "../db";
 import { EventAggregate, MemberRecord, POLICY_VERSION, POLICY_VERSION_FX } from "../aggregate/EventAggregate";
 import { EventRepository } from "../aggregate/EventRepository";
+import { BusyError, transientKind } from "./TransientDbError";
+
+/**
+ * Limits for every write transaction. The lock and statement limits are set
+ * per transaction (SET LOCAL), so they work through a transaction-mode pooler
+ * (Supabase port 6543) and never leak to other requests on the connection.
+ * Both are below Prisma's own timeout, so a stuck write ends as a clean
+ * "busy, nothing saved" answer instead of an expired-transaction 500.
+ */
+export const TX_LIMITS = {
+  /** Wait at most this long for a pool connection to start the transaction. */
+  maxWaitMs: 10_000,
+  /** Prisma rolls the transaction back after this long. */
+  timeoutMs: 20_000,
+  /** Wait at most this long for another write's lock on the same event. */
+  lockTimeoutMs: 8_000,
+  /** No single statement may run longer than this. */
+  statementTimeoutMs: 15_000,
+  /** Deadlocks and serialization failures are retried this many times in total. */
+  attempts: 3,
+} as const;
 
 export interface LockedContext {
   tx: Tx;
@@ -43,17 +64,47 @@ export abstract class BaseService {
 
   protected async inEvent<T>(caller: Caller, eventId: string, fn: (ctx: LockedContext) => Promise<T>): Promise<T> {
     const { actorId, asMemberId } = callerParts(caller);
-    return this.db.$transaction(
-      async (tx) => {
-        await this.repo.lock(tx, eventId);
-        const agg = await this.repo.load(tx, eventId);
-        const by = agg.memberForActor(actorId);
-        const me = agg.subjectFor(by, asMemberId);
-        if (me.id !== by.id) this.acting.set(tx, { by: by.id, subject: me.id });
-        return fn({ tx, agg, me, by });
-      },
-      { timeout: 20_000, maxWait: 10_000 },
-    );
+    return this.transaction(async (tx) => {
+      await this.repo.lock(tx, eventId);
+      const agg = await this.repo.load(tx, eventId);
+      const by = agg.memberForActor(actorId);
+      const me = agg.subjectFor(by, asMemberId);
+      if (me.id !== by.id) this.acting.set(tx, { by: by.id, subject: me.id });
+      return fn({ tx, agg, me, by });
+    });
+  }
+
+  /**
+   * A write transaction with the TX_LIMITS above. A deadlock or serialization
+   * failure rolls everything back, so the whole function runs again (it must
+   * not have effects outside the database, which every caller here satisfies:
+   * they re-read what they need under the lock). Any other busy-database
+   * failure, or a conflict that keeps happening, becomes a 503 BusyError.
+   * Domain errors (validation, permission, conflicts with state) pass through.
+   */
+  protected async transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.db.$transaction(
+          async (tx) => {
+            await tx.$queryRawUnsafe(
+              `SELECT set_config('lock_timeout', '${TX_LIMITS.lockTimeoutMs}ms', true), set_config('statement_timeout', '${TX_LIMITS.statementTimeoutMs}ms', true)`,
+            );
+            return fn(tx);
+          },
+          { timeout: TX_LIMITS.timeoutMs, maxWait: TX_LIMITS.maxWaitMs },
+        );
+      } catch (error) {
+        const kind = transientKind(error);
+        if (!kind) throw error;
+        if (kind === "conflict" && attempt < TX_LIMITS.attempts) {
+          await new Promise((resolve) => setTimeout(resolve, 20 * attempt + Math.random() * 50));
+          continue;
+        }
+        console.warn(`[ateanne] transaction gave up (${kind}, attempt ${attempt}): ${error instanceof Error ? error.message.slice(0, 200) : "unknown"}`);
+        throw new BusyError();
+      }
+    }
   }
 
   /**
@@ -84,6 +135,11 @@ export abstract class BaseService {
    * happened to finish last. Returns the resulting phase.
    */
   protected async advanceIfReady(tx: Tx, eventId: string): Promise<Phase> {
+    // Cheap check first: before "Everyone's here" (when most saving happens), after a freeze, or while
+    // cancelled, nothing can freeze whatever the claims say, so skip reloading the whole event under the lock.
+    const head = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { phase: true, cancelled: true, rosterLockedAt: true, _count: { select: { snapshots: true } } } });
+    const possible = AutoAdvance.next({ phase: head.phase, cancelled: head.cancelled, rosterLocked: Boolean(head.rosterLockedAt), hasStatement: head._count.snapshots > 0, freezeReady: true });
+    if (possible !== "SETTLING") return head.phase;
     const agg = await this.repo.load(tx, eventId);
     const open = agg.phase === "COLLECTING" || agg.phase === "ALLOCATING" || agg.phase === "REVIEWING";
     const target = AutoAdvance.next({

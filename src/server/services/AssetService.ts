@@ -7,7 +7,11 @@ import type { PrivateStorage } from "../storage/PrivateStorage";
 import { BaseService, Caller, callerParts } from "./BaseService";
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-export const MAX_PIXELS = 20_000_000;
+/** The app shrinks photos to 2600px before upload; this still admits a full 12 MP phone photo. */
+export const MAX_PIXELS = 12_500_000;
+
+// Many uploads at once on a small serverless instance: don't keep decoded images in sharp's cache.
+sharp.cache(false);
 const ALLOWED_FORMATS = new Set(["jpeg", "png", "webp"]);
 
 export interface ProcessedImage {
@@ -43,7 +47,7 @@ export class AssetService extends BaseService {
       throw new ValidationError("not_an_image", "Only JPEG, PNG or WebP photos are accepted");
     }
     if (!meta.format || !ALLOWED_FORMATS.has(meta.format)) throw new ValidationError("bad_format", "Only JPEG, PNG or WebP photos are accepted");
-    if (!meta.width || !meta.height || meta.width * meta.height > MAX_PIXELS) throw new HttpError(413, "too_many_pixels", "Images must be 20 megapixels or smaller");
+    if (!meta.width || !meta.height || meta.width * meta.height > MAX_PIXELS) throw new HttpError(413, "too_many_pixels", "Images must be 12 megapixels or smaller");
     try {
       // .rotate() applies EXIF orientation; re-encoding without withMetadata() drops all metadata.
       const pipeline = sharp(input, { limitInputPixels: MAX_PIXELS, failOn: "error" }).rotate().resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true });

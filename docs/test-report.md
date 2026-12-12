@@ -1,5 +1,18 @@
 # Test report
 
+## Ready for many people at once, v0.11.0 (2026-12-12 Manila)
+
+Local, Node 22, PostgreSQL 16, on the combined branch `improve/ready-for-many-users`:
+
+- `npm run test:reference`: PASS
+- `npm run lint`: clean · `npm run typecheck`: clean
+- `npm run test:unit`: 26 files, 358 passed
+- `npm run test:integration`: 22 files, 127 passed, with no pg DeprecationWarning
+- `npm run build`: compiled
+- Browser tests (`npm run test:e2e`) could not run locally because this machine has no Chromium; they run in GitHub CI on the pull request. See the CHANGELOG entry for the CI run.
+- Load test (`scripts/load-test.mjs`, one `next start` process, local Postgres behind a 1 ms delay each way, 20 s per scenario, 0 errors): 20 people claiming in one event 8 → 22 claims/s (p95 2198 → 635 ms); 30 events × 6 readers 37 → 101 reads/s (p95 6350 → 1607 ms); Home summary 56 → 269/s (p50 3315 → 152 ms). No unit was claimed twice.
+- No production data, health check or pilot was touched in this local run.
+
 ## Browser-first onboarding and sample split (2026-12-03 Manila)
 
 D71 was checked with Node 24 and a local production build. No production events, receipts, or payments were created.

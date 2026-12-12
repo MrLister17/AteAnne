@@ -69,22 +69,24 @@ export class GroqReceiptReader implements ReceiptReader {
       }
       content = res.choices[0]?.message?.content;
     } catch (error) {
-      if (error instanceof Groq.RateLimitError) throw new ReceiptReadError("unavailable", "The free receipt reader is busy right now. Try again in a minute, or enter it by hand.");
+      if (error instanceof Groq.RateLimitError) throw new ReceiptReadError("unavailable", "The free receipt reader is busy right now, so try again in a minute or enter it by hand");
       if (error instanceof Groq.AuthenticationError || error instanceof Groq.PermissionDeniedError) {
-        throw new ReceiptReadError("unavailable", "Receipt scanning isn’t set up correctly. Enter the receipt by hand for now.");
+        throw new ReceiptReadError("unavailable", "Receipt scanning isn’t set up correctly, so enter the receipt by hand for now");
       }
       if (error instanceof Groq.NotFoundError || error instanceof Groq.BadRequestError) {
-        throw new ReceiptReadError("unavailable", "The receipt reader model isn’t available. Ask the app owner to update GROQ_VISION_MODEL.");
+        // The setting name is for the app owner (server logs), not for the person scanning.
+        console.error(`[ateanne] Groq vision model "${this.model}" was refused; update GROQ_VISION_MODEL`);
+        throw new ReceiptReadError("unavailable", "The receipt reader isn’t available right now, so enter the receipt by hand");
       }
-      if (error instanceof Groq.APIError) throw new ReceiptReadError("unavailable", "Couldn’t reach the receipt reader. Try again, or enter it by hand.");
+      if (error instanceof Groq.APIError) throw new ReceiptReadError("unavailable", "Couldn’t reach the receipt reader, so try again or enter it by hand");
       throw error;
     }
 
     const json = extractJson(content ?? "");
     // Older or terse replies may leave the optional cross-check field out.
     const parsed = RECEIPT_READING_SCHEMA.safeParse(json && typeof json === "object" ? { items_subtotal: null, ...json } : json);
-    if (!parsed.success) throw new ReceiptReadError("unreadable", "Couldn’t read that photo. Try a sharper, well-lit photo, or enter it by hand.");
-    if (!parsed.data.is_receipt) throw new ReceiptReadError("not_a_receipt", "That doesn’t look like a readable receipt. Try a clearer photo of the whole receipt.");
+    if (!parsed.success) throw new ReceiptReadError("unreadable", "Couldn’t read that photo, so try a sharper, well-lit photo or enter it by hand");
+    if (!parsed.data.is_receipt) throw new ReceiptReadError("not_a_receipt", "That doesn’t look like a readable receipt, so try a clearer photo of the whole receipt");
     return toRawReading(parsed.data);
   }
 }

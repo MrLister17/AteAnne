@@ -34,12 +34,12 @@ function Row({ left, right, tone }: { left: React.ReactNode; right?: React.React
 }
 
 function Pill({ children, tone = "violet" }: { children: React.ReactNode; tone?: "violet" | "receive" | "pay" | "neutral" }) {
-  const t = { violet: "bg-violet text-violet-ink", receive: "bg-receive text-white dark:text-black", pay: "bg-pay-soft text-pay", neutral: "border border-line bg-surface text-ink" };
+  const t = { violet: "bg-violet text-violet-ink", receive: "bg-receive text-receive-ink", pay: "bg-pay-soft text-pay", neutral: "border border-line bg-surface text-ink" };
   return <span className={`inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-semibold ${t[tone]}`}>{children}</span>;
 }
 
 function Big({ icon, tone = "violet" }: { icon: IconName; tone?: "violet" | "coral" | "receive" }) {
-  const t = { violet: "bg-violet-soft text-violet", coral: "bg-coral-soft text-coral", receive: "bg-receive-soft text-receive" };
+  const t = { violet: "bg-violet-soft text-violet", coral: "bg-coral-soft text-coral-ink", receive: "bg-receive-soft text-receive" };
   return (
     <span aria-hidden className={`mx-auto flex size-24 items-center justify-center rounded-[28px] ${t[tone]}`}>
       <Icon name={icon} size={48} />

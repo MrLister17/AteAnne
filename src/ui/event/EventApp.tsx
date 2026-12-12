@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STEPS, stepOf, type Phase } from "@/domain/event/PhaseMachine";
 import { api, ApiError } from "../api";
@@ -9,14 +10,32 @@ import { Badge, Button, Spinner, ToastProvider, useToast } from "../components/u
 import { EventContext, FocusTarget, TabId, View, useEvent, viewCurrencies } from "./EventContext";
 import { signed } from "../format";
 import { OverviewTab } from "./OverviewTab";
-import { ReceiptsTab } from "./ReceiptsTab";
-import { ClaimTab } from "./ClaimTab";
-import { MoneyTab } from "./MoneyTab";
-import { PeopleTab } from "./PeopleTab";
 import { TutorialButton } from "../tutorial/TutorialProvider";
-import { PersonScreen } from "./PersonScreen";
 import { everyoneAnswered } from "./todo";
 import { tabForNext } from "./next";
+import { startPolling } from "../net/poll";
+
+/*
+ * Home is in the first download; the other tabs and the person sheet load on
+ * their own (about half the event screen's code), and are fetched in the
+ * background right after the event shows, so switching tabs stays instant.
+ */
+const loadReceipts = () => import("./ReceiptsTab").then((m) => m.ReceiptsTab);
+const loadClaim = () => import("./ClaimTab").then((m) => m.ClaimTab);
+const loadMoney = () => import("./MoneyTab").then((m) => m.MoneyTab);
+const loadPeople = () => import("./PeopleTab").then((m) => m.PeopleTab);
+const loadPerson = () => import("./PersonScreen").then((m) => m.PersonScreen);
+const TabLoading = () => (
+  <div className="space-y-3 pt-1" aria-busy="true" aria-hidden>
+    <span className="skeleton block h-28 rounded-2xl" />
+    <span className="skeleton block h-40 rounded-2xl" />
+  </div>
+);
+const ReceiptsTab = dynamic(loadReceipts, { loading: TabLoading });
+const ClaimTab = dynamic(loadClaim, { loading: TabLoading });
+const MoneyTab = dynamic(loadMoney, { loading: TabLoading });
+const PeopleTab = dynamic(loadPeople, { loading: TabLoading });
+const PersonScreen = dynamic(loadPerson);
 
 /** Increments per view request, so a slow older reply never overwrites a newer one (e.g. after switching who you act for). */
 let viewRequestSeq = 0;
@@ -24,6 +43,8 @@ let viewRequestSeq = 0;
 let viewInFlight: Promise<boolean> | null = null;
 /** When the view last loaded, for "Offline · showing 3:42 PM". */
 let viewLoadedAt: Date | null = null;
+/** The last view as JSON: a refresh that brings nothing new skips re-rendering every tab (most 15 s refreshes). */
+let lastViewJson: string | null = null;
 
 const actingKey = (eventId: string) => `ateanne:acting:${eventId}`;
 function readActing(eventId: string): string | null {
@@ -108,6 +129,7 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => () => {
       viewLoadedAt = null;
       viewInFlight = null;
+      lastViewJson = null;
       try {
         sessionStorage.removeItem(actingKey(eventId));
       } catch {
@@ -131,7 +153,9 @@ function EventLoader({ eventId }: { eventId: string }) {
     try {
       const next = await api.get<View>(`/api/events/${eventId}`);
       if (mine !== viewRequestSeq) return true; // a newer request wins
-      setView(next);
+      const json = JSON.stringify(next);
+      if (json !== lastViewJson) setView(next);
+      lastViewJson = json;
       setError(null);
       setStale(null);
       viewLoadedAt = new Date();
@@ -180,6 +204,7 @@ function EventLoader({ eventId }: { eventId: string }) {
       }
       api.setActingAs(memberId);
       setView(null); // never show one person's screen while switching to another
+      lastViewJson = null;
       setActingAs(memberId);
       setTabState("overview");
       setFocus(null);
@@ -248,12 +273,11 @@ function EventLoader({ eventId }: { eventId: string }) {
     };
   }, [reload, refreshQuietly]);
 
-  // Every 15 s while visible, until the event can no longer change (Done or cancelled).
+  // About every 15 s while visible and online, backing off after failures, until the event can no longer change (Done or cancelled).
   const settled = view ? view.event.phase === "DONE" || view.event.cancelled : false;
   useEffect(() => {
     if (settled) return;
-    const t = setInterval(() => document.visibilityState === "visible" && void refreshQuietly(), 15000);
-    return () => clearInterval(t);
+    return startPolling({ run: refreshQuietly, everyMs: 15000 });
   }, [settled, refreshQuietly]);
 
   // A remembered currency that no longer applies (e.g. the settle-up currency changed) falls back to the settle-up one.
@@ -262,6 +286,16 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => (view ? { view, reload, setTab, goTo, focus, actAs, showPerson: setPersonFor, viewCurrency, setViewCurrency } : null),
     [view, reload, setTab, goTo, focus, actAs, viewCurrency, setViewCurrency],
   );
+
+  // Once the event shows, fetch the other tabs' code in the background (failures are retried when a tab opens).
+  const shownOnce = ctx !== null;
+  useEffect(() => {
+    if (!shownOnce) return;
+    const t = setTimeout(() => {
+      for (const load of [loadReceipts, loadClaim, loadMoney, loadPeople, loadPerson]) load().catch(() => undefined);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [shownOnce]);
 
   // Tell people when the group moved on, e.g. the bill froze because the last person finished.
   const toast = useToast();
@@ -286,7 +320,7 @@ function EventLoader({ eventId }: { eventId: string }) {
             <Button full icon="refresh" busyLabel="Trying again…" onClick={() => reload()}>
               Try again
             </Button>
-            <Link href="/" className="min-h-12 rounded-2xl border border-line px-5 py-3 font-semibold">
+            <Link href="/" className="btn btn-secondary w-full">
               All events
             </Link>
           </div>
@@ -299,10 +333,10 @@ function EventLoader({ eventId }: { eventId: string }) {
         <h1 className="mt-4 text-[22px] font-bold">You can’t open this event here</h1>
         <p className="mt-2 text-muted">This phone isn’t a member of that event, so join with the code or recover access with your personal key</p>
         <div className="mt-6 grid gap-2">
-          <Link href="/join" className="min-h-12 rounded-2xl bg-violet px-5 py-3 font-semibold text-violet-ink">
+          <Link href="/join" className="btn btn-primary w-full">
             Join with a code
           </Link>
-          <Link href="/recover" className="min-h-12 rounded-2xl border border-line px-5 py-3 font-semibold">
+          <Link href="/recover" className="btn btn-secondary w-full">
             I have a recovery key
           </Link>
         </div>
@@ -388,11 +422,11 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
           </p>
         </div>
         {showBalance && net !== null && (
-          <div className="text-right" aria-label="My balance">
-            <p className={`tnum text-[15px] font-bold ${net > 0n ? "text-receive" : net < 0n ? "text-pay" : ""}`}>
+          <div className="max-w-[40%] shrink-0 text-right" role="group" aria-label="My balance">
+            <p className={`tnum truncate text-[15px] leading-tight font-bold ${net > 0n ? "text-receive" : net < 0n ? "text-pay" : ""}`}>
               {signed(net > 0n ? "+" : net < 0n ? "−" : "", shown(net, { abs: true }))}
             </p>
-            <p className="text-[11px] text-muted">{net > 0n ? "to receive" : net < 0n ? "to pay" : "settled"}{frozen ? "" : " · est."}</p>
+            <p className="text-[12px] leading-tight text-muted">{net > 0n ? "to receive" : net < 0n ? "to pay" : "settled"}{frozen ? "" : " · est."}</p>
           </div>
         )}
         <TutorialButton variant="icon" />
@@ -413,7 +447,7 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
       <ol className="mx-auto flex max-w-[520px] gap-1 px-4 pt-1 pb-2" aria-label="Event progress">
         {STEPS.map((label, i) => (
           <li key={label} className="flex-1" aria-current={i === step.index ? "step" : undefined}>
-            <span className={`block h-1.5 rounded-full ${i < step.index || view.event.phase === "DONE" ? "bg-violet" : i === step.index ? "bg-coral" : "bg-line"}`} />
+            <span className={`block h-1.5 rounded-full ${i < step.index || view.event.phase === "DONE" ? "bg-violet" : i === step.index ? "bg-coral" : "bg-line-strong"}`} />
             <span className="sr-only">
               {label}
               {i < step.index ? " (done)" : i === step.index ? " (current)" : ""}
@@ -436,7 +470,7 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
         </div>
       )}
       {view.actingFor && (
-        <div className="bg-coral text-white dark:text-black" role="status" data-testid="acting-banner">
+        <div className="bg-coral-ink text-on-coral" role="status" data-testid="acting-banner">
           <div className="mx-auto flex max-w-[520px] items-center gap-2 px-3 py-1.5">
             <Icon name="users" size={20} className="shrink-0" />
             <p className="min-w-0 flex-1 text-[14px] leading-tight">
@@ -470,11 +504,16 @@ function TabBar({ tab, setTab, view }: { tab: TabId; setTab: (t: TabId) => void;
               type="button"
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
-              className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tab === t.id ? "text-violet" : "text-muted"}`}
+              className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${tab === t.id ? "text-violet" : "text-muted"}`}
             >
-              <Icon name={t.icon} size={24} />
+              {/* The current tab gets a soft pill behind its icon, so it reads as selected without relying on colour alone. */}
+              <span className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors ${tab === t.id ? "bg-violet-soft" : ""}`}>
+                <Icon name={t.icon} size={22} />
+              </span>
               {t.label}
-              {attention[t.id] && <span className="absolute top-2 right-[calc(50%-18px)] size-2.5 rounded-full bg-coral ring-2 ring-surface" aria-label="needs your attention" />}
+              {attention[t.id] && (
+                <span className="absolute top-1.5 right-[calc(50%-22px)] size-2.5 rounded-full bg-coral ring-2 ring-surface" role="img" aria-label="needs your attention" />
+              )}
             </button>
           </li>
         ))}

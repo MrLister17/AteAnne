@@ -136,6 +136,9 @@ export const newQuickSplitSchema = z.object({
   }
 });
 
+/** A new receipt: the optional key lets a retried save (lost reply, double tap) replay instead of adding a copy. */
+export const createReceiptSchema = receiptSchema.extend({ idempotencyKey: idempotencyKey.optional() });
+
 export const updateReceiptSchema = receiptSchema.extend({ expectedVersion: z.number().int().positive() });
 
 export const fundingAckSchema = z.object({ receiptVersion: z.number().int().positive(), amount: centavos });

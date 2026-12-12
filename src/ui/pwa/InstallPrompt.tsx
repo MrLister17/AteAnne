@@ -34,7 +34,7 @@ export function InstallPrompt({ quiet = false, existingEvents = false }: { quiet
         onClick={async () => {
           if (!canPrompt) { setExpanded((open) => !open); return; }
           const outcome = await install();
-          if (outcome === "accepted") setResult("Added! Open Hatian from your Home Screen to start or join there");
+          if (outcome === "accepted") setResult("Added, so open Hatian from your Home Screen to start or join there");
           else if (outcome === "dismissed") setResult("Installation was cancelled, but you can try again from your browser’s menu");
           else setResult("The install prompt couldn’t open, so use your browser’s menu to add Hatian to your Home Screen");
           setExpanded(true);

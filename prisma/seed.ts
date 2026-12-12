@@ -55,11 +55,10 @@ async function main() {
     adjustments: [{ kind: "SERVICE", label: "Service charge", amount: "47800", eligibleLineIndexes: null }],
   });
   await app.receipts.acknowledgeFunding(actors.Mark, receiptId, { receiptVersion: 1, amount: "525800" });
-  for (const p of people) await app.events.updateMe(actors[p], created.eventId, { entryComplete: true });
-  let view = await app.queries.view(actors.Mark, created.eventId);
-  await app.events.transition(actors.Mark, created.eventId, { target: "ALLOCATING", expectedFinancialVersion: view.event.financialVersion });
+  await app.events.lockRoster(actors.Mark, created.eventId);
 
-  view = await app.queries.view(actors.Mark, created.eventId);
+  // Claims happen during Add & claim; the bill freezes by itself once everyone is done (D49–D51).
+  let view = await app.queries.view(actors.Mark, created.eventId);
   const r = view.receipts[0];
   for (const p of people) {
     const mine = await app.queries.view(actors[p], created.eventId);
@@ -70,11 +69,10 @@ async function main() {
     ];
     await app.receipts.saveClaims(actors[p], receiptId, { receiptVersion: r.version, expectedClaimVersion: mine.me.claimVersion, status: "finish", claims });
   }
-  view = await app.queries.view(actors.Mark, created.eventId);
-  await app.events.transition(actors.Mark, created.eventId, { target: "REVIEWING", expectedFinancialVersion: view.event.financialVersion });
+  for (const p of people) await app.events.updateMe(actors[p], created.eventId, { entryComplete: true });
   view = await app.queries.view(actors.Mark, created.eventId);
 
-  console.log("\nSeeded SYNTHETIC demo event (now in Reviewing).");
+  console.log(`\nSeeded SYNTHETIC demo event (now in ${view.event.phase === "SETTLING" ? "Pay" : view.event.phase}).`);
   console.log("Nets (centavos):", Object.fromEntries(view.calculation.positions.map((p) => [view.members.find((m) => m.id === p.memberId)!.displayName, p.net])));
   console.log("\nTo act as someone: open http://localhost:3000/recover in a separate browser profile and paste their key.\n");
   for (const p of people) console.log(`${p.padEnd(7)} ${keys[p]}`);

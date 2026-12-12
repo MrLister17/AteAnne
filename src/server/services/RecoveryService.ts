@@ -62,15 +62,13 @@ export class RecoveryService extends BaseService {
       throw new NotFoundError("That recovery key is not valid");
     }
     const actorId = typeof actor === "string" ? actor : await actor();
-    return this.db.$transaction(async (tx) => {
+    const redeemed = await this.transaction(async (tx) => {
       // Find the event, then follow the same event → children lock order as all
       // member/financial writes. Re-read the hash after the lock: another
       // redemption or organizer reissue may already have consumed this key.
       const candidate = await tx.member.findUnique({ where: { recoveryHash: hash }, select: { eventId: true } });
-      if (!candidate) {
-        await this.limiter.hit(RATE_RULES.recoveryPerIp, ipHash);
-        throw new NotFoundError("That recovery key is not valid");
-      }
+      // Counted below, after the transaction: a rate-limit hit in here would hold a second pool connection (D57).
+      if (!candidate) return null;
       await this.repo.lock(tx, candidate.eventId);
       const member = await tx.member.findUnique({ where: { recoveryHash: hash } });
       if (!member) throw new NotFoundError("That recovery key is not valid");
@@ -91,6 +89,11 @@ export class RecoveryService extends BaseService {
       });
       return { eventId: member.eventId, memberId: member.id, recoveryKey };
     });
+    if (!redeemed) {
+      await this.limiter.hit(RATE_RULES.recoveryPerIp, ipHash);
+      throw new NotFoundError("That recovery key is not valid");
+    }
+    return redeemed;
   }
 
   /** Rotate my own key (e.g. if I think it leaked). */

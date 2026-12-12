@@ -79,7 +79,7 @@ function Walkthrough({ onClose }: { onClose: () => void }) {
           </div>
           <div className="flex gap-1" aria-hidden>
             {TUTORIAL_STEPS.map((s, n) => (
-              <span key={s.id} className={`h-1.5 flex-1 rounded-full ${n <= i ? "bg-violet" : "bg-line"}`} />
+              <span key={s.id} className={`h-1.5 flex-1 rounded-full ${n <= i ? "bg-violet" : "bg-line-strong"}`} />
             ))}
           </div>
         </header>
@@ -98,7 +98,7 @@ function Walkthrough({ onClose }: { onClose: () => void }) {
         >
           <div key={step.id} className="animate-sheet">
             <div className="flex min-h-[230px] items-center justify-center">{step.art}</div>
-            <span className="mt-6 inline-flex rounded-full bg-coral-soft px-2.5 py-0.5 text-[13px] font-semibold text-coral">{step.who}</span>
+            <span className="mt-6 inline-flex rounded-full bg-coral-soft px-2.5 py-0.5 text-[13px] font-semibold text-coral-ink">{step.who}</span>
             <h2 ref={headingRef} tabIndex={-1} className="mt-2 text-[24px] leading-tight font-bold outline-none">
               {step.title}
             </h2>

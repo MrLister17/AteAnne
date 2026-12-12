@@ -26,12 +26,18 @@ export default function Home() {
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [summaryError, setSummaryError] = useState(false);
   const [retrySummary, setRetrySummary] = useState(0);
+  // A failed load must not look like "no events" (people thought their splits were gone on weak data).
+  const [eventsError, setEventsError] = useState(false);
+  const [retryEvents, setRetryEvents] = useState(0);
   useEffect(() => {
-    api.get<{ events: MyEvent[] }>("/api/me").then((r) => setEvents(r.events)).catch(() => setEvents([]));
+    api.get<{ events: MyEvent[] }>("/api/me").then((r) => { setEvents(r.events); setEventsError(false); }).catch(() => { setEvents((e) => e ?? []); setEventsError(true); });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value read after hydration
     setInstalled(isInstalledApp());
-  }, []);
+  }, [retryEvents]);
   const returning = Boolean(events?.length);
+  const showDashboard = returning && summary !== null && (summary.balances.length > 0 || summary.actions.length > 0);
+  // The dashboard's own violet button is then this screen's main action.
+  const featured = showDashboard && summary!.balances.length > 0 && summary!.actions.some((a) => a.currency === summary!.balances[0].currency);
   useEffect(() => {
     if (!returning) return;
     let current = true;
@@ -65,7 +71,13 @@ export default function Home() {
         <TutorialButton variant="icon" />
       </div>
 
-      {returning && summary && (summary.balances.length > 0 || summary.actions.length > 0) && <HomeDashboard summary={summary} />}
+      {showDashboard && <HomeDashboard summary={summary!} />}
+      {eventsError && !returning && (
+        <Notice tone="info">
+          Couldn’t load your events on this phone
+          <button type="button" className="ml-2 inline-flex min-h-11 items-center font-semibold text-violet underline" onClick={() => setRetryEvents((n) => n + 1)}>Try again</button>
+        </Notice>
+      )}
       {returning && summaryError && (
         <Notice tone="info">
           Couldn’t load your balances and actions
@@ -73,9 +85,17 @@ export default function Home() {
         </Notice>
       )}
 
-      <Link href="/quick-split" className="mt-4 mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-violet px-5 py-3 text-[17px] font-semibold text-violet-ink shadow-sm active:opacity-90">
-        <Icon name="plus" className="shrink-0" />
-        <span>Split one expense<span className="block text-sm font-normal">Share one total among friends</span></span>
+      {/* One primary action per screen: when Home already leads with your next step, starting a new split steps back to a card. */}
+      <Link
+        href="/quick-split"
+        className={
+          featured
+            ? "card mt-4 mb-6 flex min-h-14 items-center gap-3 px-5 py-3 text-[17px] font-semibold active:bg-surface-2"
+            : "mt-4 mb-6 flex min-h-14 items-center gap-3 rounded-2xl bg-violet px-5 py-3 text-[17px] font-semibold text-violet-ink shadow-sm active:opacity-90"
+        }
+      >
+        <Icon name="plus" className={`shrink-0 ${featured ? "text-violet" : ""}`} />
+        <span>Split one expense<span className={`block text-sm font-normal ${featured ? "text-muted" : ""}`}>Share one total among friends</span></span>
       </Link>
 
       {!returning && (

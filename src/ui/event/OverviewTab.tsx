@@ -452,7 +452,7 @@ function GuestsPanel() {
                 <details className="group">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0 flex-1 truncate font-semibold">{g.displayName}</span>
-                    <span className="text-[13px] font-semibold text-coral">{todo.length} to do</span>
+                    <span className="text-[13px] font-semibold text-coral-ink">{todo.length} to do</span>
                     <Icon name="chevron" size={16} className="shrink-0 text-muted transition-transform group-open:rotate-90" />
                   </summary>
                   <ul className="list-disc space-y-0.5 pt-1 pb-1 pl-5 text-[14px] text-muted">
@@ -466,7 +466,7 @@ function GuestsPanel() {
                 <Button variant="tonal" onClick={() => showPerson(g.id)}>
                   Show amount
                 </Button>
-                <Button variant={todo.length ? "primary" : "secondary"} icon="hand" disabled={view.event.phase === "DONE"} onClick={() => actAs(g.id)}>
+                <Button variant={todo.length ? "tonal" : "secondary"} icon="hand" disabled={view.event.phase === "DONE"} onClick={() => actAs(g.id)}>
                   Act for {g.displayName.split(" ")[0]}
                 </Button>
               </div>

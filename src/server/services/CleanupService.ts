@@ -19,6 +19,8 @@ export class CleanupService {
     private readonly events: EventService,
     private readonly retention = new RetentionPolicy(),
     private readonly rates: RateService | null = null,
+    /** Time the retention purge may take per run (about 10 ms per event measured locally). */
+    private readonly purgeBudgetMs = 40_000,
   ) {}
 
   async run(now = new Date()) {
@@ -35,11 +37,23 @@ export class CleanupService {
       await this.storage.delete(a.storageKey).catch(() => undefined);
     }
 
-    const expired = await this.db.event.findMany({ where: { createdAt: { lt: this.retention.cutoff(now) } }, select: { id: true } });
+    const expired = await this.db.event.findMany({ where: { createdAt: { lt: this.retention.cutoff(now) } }, select: { id: true }, orderBy: { createdAt: "asc" } });
     let purgedEvents = 0;
-    for (const e of expired) {
-      const keys = (await this.db.asset.findMany({ where: { eventId: e.id }, select: { storageKey: true } })).map((a) => a.storageKey);
-      await this.db.$transaction((tx) => this.events.purge(tx, e.id));
+    let purgeDeferred = 0;
+    const purgeStarted = Date.now();
+    for (const [i, e] of expired.entries()) {
+      // Leave time for the steps below inside the platform's function time limit; tomorrow's run continues (oldest first).
+      if (Date.now() - purgeStarted > this.purgeBudgetMs) {
+        purgeDeferred = expired.length - i;
+        console.warn(`[ateanne] daily purge stopped after ${purgedEvents} events, ${purgeDeferred} left for the next run`);
+        break;
+      }
+      // Each event in its own short transaction behind the event lock; one failure doesn't stop the rest.
+      const keys = await this.events.purgeExpired(e.id).catch((error) => {
+        console.warn(`[ateanne] daily purge skipped event ${e.id}: ${error instanceof Error ? error.message.slice(0, 200) : "unknown error"}`);
+        return null;
+      });
+      if (!keys) continue;
       for (const k of keys) await this.storage.delete(k).catch(() => undefined);
       purgedEvents++;
     }
@@ -48,6 +62,6 @@ export class CleanupService {
     // Last night's ECB rates (D61), then freeze any bill that was only waiting for one.
     const rateDays = this.rates ? await this.rates.refreshForOpenEvents() : 0;
     const frozenEvents = await this.events.freezeWaitingEvents();
-    return { sessions: sessions.count, rateBuckets: buckets.count, orphanAssets: orphans.length, purgedEvents, closedEvents, rateDays, frozenEvents };
+    return { sessions: sessions.count, rateBuckets: buckets.count, orphanAssets: orphans.length, purgedEvents, purgeDeferred, closedEvents, rateDays, frozenEvents };
   }
 }

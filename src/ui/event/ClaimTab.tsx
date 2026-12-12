@@ -67,11 +67,11 @@ export function ClaimTab() {
               type="button"
               onClick={() => setIndex(i)}
               aria-current={i === index ? "true" : undefined}
-              className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold ${i === index ? "border-violet bg-violet-soft text-violet" : "border-line bg-surface"}`}
+              className={`flex min-h-11 max-w-[16rem] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-semibold ${i === index ? "border-violet bg-violet-soft text-violet" : "border-line-strong bg-surface"}`}
             >
-              {ack && <Icon name="check" size={16} className="text-receive" label="answered" />}
-              {!ack && hasShare && <span className="size-2 rounded-full bg-coral" aria-label="not answered" />}
-              {x.label}
+              {ack && <Icon name="check" size={16} className="shrink-0 text-receive" label="answered" />}
+              {!ack && hasShare && <span className="size-2 shrink-0 rounded-full bg-coral" role="img" aria-label="not answered" />}
+              <span className="truncate">{x.label}</span>
             </button>
           );
         })}
@@ -156,7 +156,7 @@ function ReceiptClaimer({ receipt: r, readOnly, onSaved }: { receipt: ReceiptVie
           <li key={l.id} className={`card p-4 ${mine > 0 && !r.equalSplit ? "border-violet ring-2 ring-violet-soft" : ""}`}>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">
+                <p className="font-semibold break-words">
                   {l.quantity > 1 && <span className="tnum text-muted">{l.quantity}× </span>}
                   {l.label}
                 </p>
@@ -173,7 +173,7 @@ function ReceiptClaimer({ receipt: r, readOnly, onSaved }: { receipt: ReceiptVie
                   aria-checked={mine > 0}
                   aria-label={`I had some ${l.label}`}
                   onClick={() => setDraft((d) => ({ ...d, [l.id]: mine > 0 ? 0 : 1 }))}
-                  className={`inline-flex min-h-11 min-w-24 items-center justify-center gap-1 rounded-full px-3 text-[14px] font-semibold ${mine > 0 ? "bg-violet text-violet-ink" : "border border-line bg-surface"}`}
+                  className={`inline-flex min-h-11 min-w-24 shrink-0 items-center justify-center gap-1 rounded-full border px-3 text-[14px] font-semibold ${mine > 0 ? "border-violet bg-violet text-violet-ink" : "border-field-line bg-surface"}`}
                 >
                   {mine > 0 ? (
                     <>
@@ -184,7 +184,7 @@ function ReceiptClaimer({ receipt: r, readOnly, onSaved }: { receipt: ReceiptVie
                   )}
                 </button>
               ) : (
-                <div className="flex items-center gap-1" role="group" aria-label={`Pieces of ${l.label} you had`}>
+                <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`Pieces of ${l.label} you had`}>
                   <button type="button" disabled={readOnly || mine === 0} onClick={() => setDraft((d) => ({ ...d, [l.id]: Math.max(0, mine - 1) }))} className="stepper-btn" aria-label="One less">
                     <Icon name="minus" size={22} />
                   </button>
@@ -256,7 +256,7 @@ function ReceiptClaimer({ receipt: r, readOnly, onSaved }: { receipt: ReceiptVie
     <div className="space-y-3">
       <Card className="space-y-1.5" as="section">
         <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 truncate text-[18px] font-bold">{r.label}</p>
+          <h2 className="line-clamp-2 min-w-0 text-[18px] font-bold break-words">{r.label}</h2>
           {badge}
         </div>
         <p className="text-[14px] text-muted">
