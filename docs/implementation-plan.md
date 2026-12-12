@@ -58,6 +58,10 @@ Owner approved the S9 plan ([`sprint-s9-plan.md`](sprint-s9-plan.md)) with every
 
 Decisions: D53–D57. Requirements: S9-01–S9-07. Follow-up after production numbers: F1 (`ReceiptAck.receiptId` and FK indexes), F2 (ETag/304 polling, lazy Activity), F3 (private browser cache for QR bytes), F4 (coarse write limit, Firewall), F5 (orphan actor cleanup), F6 (remaining prompts), F7 (pool size), F8 (return-transfer wording).
 
+## After the v0.11.0 load tests
+
+- F2a [claimed: chatgpt, 2026-12-13] Conditional event polling: check the active viewer and event revision before rebuilding an unchanged view. Preserve no-store, guest authorization, expiry and foreign currency refreshes. See the D72 handoff and [S9 follow-ups](sprint-s9-plan.md).
+
 ## Next (P1 backlog)
 
 1. Deactivate a member who has financial references (redact access, keep money). Gap from FR-18 / AT-19.
