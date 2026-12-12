@@ -81,23 +81,31 @@ export function scanSetupHint(env: Record<string, string | undefined> = process.
 
 let cached: AppConfig | null = null;
 
+function remember(parsed: z.infer<typeof schema>): AppConfig {
+  cached = { ...parsed, secureCookies: parsed.NODE_ENV === "production" || parsed.APP_ORIGIN.startsWith("https://") };
+  return cached;
+}
+
 /** Validated environment configuration (read once, lazily). */
 export function config(): AppConfig {
-  if (!cached) {
-    const parsed = schema.parse(readEnv());
-    cached = { ...parsed, secureCookies: parsed.NODE_ENV === "production" || parsed.APP_ORIGIN.startsWith("https://") };
-  }
-  return cached;
+  return cached ?? remember(schema.parse(readEnv()));
 }
 
 /**
  * Missing/invalid settings, without throwing. Empty when fully configured.
  * Used for "preview mode": the UI can be deployed and explored before the
  * database is connected; every API call then answers 503 not_configured.
+ *
+ * Runs on every API request, so a good configuration is checked once and
+ * remembered: copying process.env and validating it each time cost about a
+ * tenth of the server's CPU under load. Settings only change on redeploy.
  */
 export function configProblems(): string[] {
+  if (cached) return [];
   const parsed = schema.safeParse(readEnv());
-  return parsed.success ? [] : [...new Set(parsed.error.issues.map((i) => String(i.path[0])))];
+  if (!parsed.success) return [...new Set(parsed.error.issues.map((i) => String(i.path[0])))];
+  remember(parsed.data);
+  return [];
 }
 
 /** Test hook: forget cached config after mutating process.env. */
