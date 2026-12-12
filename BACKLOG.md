@@ -4,8 +4,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 ## In progress
 
-- **Accessibility check on every main screen:** automated WCAG 2.2 AA check (axe) in the browser tests, and fix what it finds. [claimed: claude, 2026-12-12] in #10.
-- **F2b Lazy Activity:** load the event's Activity list only when People → Activity opens. [claimed: chatgpt, 2026-12-13] in #9.
+See open pull requests; each one's body names its claim.
 
 ## Ready to take
 
@@ -26,6 +25,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 ## Done
 
 - **F2a Lighter event-screen refreshes:** unchanged event views answer 304 (#7, D73).
+- **Accessibility check on every main screen:** axe WCAG 2.2 A/AA in the browser tests, light and dark (#10, D74).
 
 ## Waiting on pilot data
 
