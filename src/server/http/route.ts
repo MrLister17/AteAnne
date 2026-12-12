@@ -7,7 +7,7 @@ import { container, AppContainer } from "../container";
 import { SESSION_COOKIE, SESSION_TTL_MS } from "../auth/SessionManager";
 import { HttpError, RateLimitedError, UnauthenticatedError, statusFor } from "./HttpError";
 
-const MAX_JSON_BYTES = 64 * 1024;
+export const MAX_JSON_BYTES = 64 * 1024;
 
 /** Sent by the app while the organizer or an admin is acting for a guest (someone without a phone). */
 export const ACT_AS_HEADER = "x-ateanne-act-as";
@@ -29,6 +29,8 @@ export interface RouteContext<P> {
   /** Current actor, creating a new browser identity + session if needed. */
   actorOrCreate(): Promise<string>;
   json<T = unknown>(): Promise<T>;
+  /** Multipart body, read with a hard byte cap before parsing (a missing or false Content-Length can't get past it). */
+  formData(maxBytes: number): Promise<FormData>;
 }
 
 type Handler<P> = (ctx: RouteContext<P>) => Promise<unknown>;
@@ -56,9 +58,68 @@ function assertSameOrigin(req: NextRequest) {
   if (!origin || !allowed.has(origin)) throw new HttpError(403, "bad_origin", "Cross-site request blocked");
 }
 
+/**
+ * The client address used for rate limits. On Vercel the platform overwrites
+ * X-Real-IP / X-Forwarded-For with the real client address. Elsewhere only
+ * the right-most X-Forwarded-For entry (added by the nearest proxy) can be
+ * trusted: everything to its left is whatever the client sent. IPv6 clients
+ * usually control a whole /64, so they share one bucket per /64.
+ */
+export function clientIp(headers: Headers, onVercel = process.env.VERCEL === "1"): string {
+  const forwarded = (headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const raw = onVercel
+    ? headers.get("x-real-ip")?.trim() || forwarded[0]
+    : forwarded[forwarded.length - 1] || headers.get("x-real-ip")?.trim();
+  return raw ? rateLimitAddress(raw) : "local";
+}
+
+/** IPv4 as is; IPv6 cut to its /64 network (IPv4-mapped IPv6 back to IPv4). */
+export function rateLimitAddress(raw: string): string {
+  const ip = raw.replace(/^\[|\](:\d+)?$/g, "").replace(/%.*$/, "").toLowerCase().slice(0, 64);
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip);
+  if (mapped) return mapped[1];
+  if (/^\d{1,3}(?:\.\d{1,3}){3}(:\d+)?$/.test(ip)) return ip.replace(/:\d+$/, "");
+  if (!ip.includes(":")) return ip;
+  const [head, tail = ""] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::") ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right] : left;
+  return `${groups.slice(0, 4).map((g) => (g || "0").replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 function clientIpHash(req: NextRequest): string {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "local";
-  return createHash("sha256").update(`ip:${ip}`).digest("hex").slice(0, 32);
+  return createHash("sha256").update(`ip:${clientIp(req.headers)}`).digest("hex").slice(0, 32);
+}
+
+/**
+ * Read the request body with a hard byte cap. A Content-Length above the cap
+ * is refused before reading; a chunked or understated body is cut off as
+ * soon as it passes the cap, so a huge upload never sits in memory.
+ */
+export async function readBodyLimited(req: Request, maxBytes: number, tooLarge: () => Error): Promise<Uint8Array<ArrayBuffer>> {
+  const declared = req.headers.get("content-length");
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) throw tooLarge();
+  if (!req.body) return new Uint8Array(0);
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
 }
 
 /**
@@ -113,12 +174,23 @@ export function route<P = Record<string, string>>(handler: Handler<P>) {
         async json<T>() {
           const type = req.headers.get("content-type") ?? "";
           if (!type.includes("application/json")) throw new HttpError(415, "json_required", "Send JSON");
-          const text = await req.text();
-          if (text.length > MAX_JSON_BYTES) throw new HttpError(413, "body_too_large", "Request is too large");
+          const bytes = await readBodyLimited(req, MAX_JSON_BYTES, () => new HttpError(413, "body_too_large", "Request is too large"));
+          let text: string;
           try {
-            return (text ? JSON.parse(text) : {}) as T;
+            text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+            return (text.trim() ? JSON.parse(text) : {}) as T;
           } catch {
             throw new HttpError(400, "bad_json", "Malformed JSON");
+          }
+        },
+        async formData(maxBytes: number) {
+          const type = req.headers.get("content-type") ?? "";
+          if (!type.toLowerCase().startsWith("multipart/form-data")) throw new HttpError(415, "form_required", "Upload a file");
+          const bytes = await readBodyLimited(req, maxBytes, () => new HttpError(413, "file_too_large", "Images must be 8 MB or smaller"));
+          try {
+            return await new Response(bytes, { headers: { "content-type": type } }).formData();
+          } catch {
+            throw new HttpError(400, "bad_form", "Upload a file");
           }
         },
       };
