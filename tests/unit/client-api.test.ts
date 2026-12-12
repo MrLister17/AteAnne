@@ -36,7 +36,7 @@ describe("api client", () => {
 
   it("never repeats a plain write, and says it may not have saved", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
-    const err = await run(new ApiClient().post("/api/receipts/1/claims", { lines: [] })).catch((e) => e);
+    const err = await run(new ApiClient().post("/api/receipts/1/claims", { lines: [] })).then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(0);
@@ -59,7 +59,7 @@ describe("api client", () => {
 
   it("gives a human message for an HTML error page", async () => {
     fetchMock.mockResolvedValue(new Response("<html>An error occurred</html>", { status: 504 }));
-    const err = await run(new ApiClient().get("/api/x", { retries: 0 })).catch((e) => e);
+    const err = await run(new ApiClient().get("/api/x", { retries: 0 })).then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
     expect(err.message).toBe("That took too long, so check your connection and try again");
   });
 
@@ -75,14 +75,14 @@ describe("api client", () => {
 
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(json(429, { error: { code: "rate_limited", message: "Slow down" } }, { "retry-after": "120" }));
-    const err = await run(new ApiClient().get("/api/x")).catch((e) => e);
+    const err = await run(new ApiClient().get("/api/x")).then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(err.data.retryAfterSeconds).toBe(120);
   });
 
   it("times out a request that never answers", async () => {
     fetchMock.mockImplementation((_url: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))));
-    const err = await run(new ApiClient().get("/api/x", { retries: 0, timeoutMs: 1000 })).catch((e) => e);
+    const err = await run(new ApiClient().get("/api/x", { retries: 0, timeoutMs: 1000 })).then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
     expect(err).toMatchObject({ status: 0, code: "timeout" });
   });
 
@@ -99,14 +99,14 @@ describe("api client", () => {
     const broken = new Response("{}", { status: 200 });
     vi.spyOn(broken, "text").mockRejectedValue(new TypeError("network error"));
     fetchMock.mockResolvedValue(broken);
-    const err = await run(new ApiClient().get("/api/x", { retries: 0 })).catch((e) => e);
+    const err = await run(new ApiClient().get("/api/x", { retries: 0 })).then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(0);
   });
 
   it("fails fast without sending when the phone is offline", async () => {
     vi.stubGlobal("navigator", { onLine: false });
-    const err = await run(new ApiClient().post("/api/x", { a: 1 })).catch((e) => e);
+    const err = await run(new ApiClient().post("/api/x", { a: 1 })).then(() => { throw new Error("expected a failure"); }, (e: ApiError) => e);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(err.message).toBe("You’re offline and nothing was saved, so try again when connected");
   });
