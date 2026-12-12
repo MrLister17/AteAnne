@@ -13,7 +13,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **F4 Coarse write limit:** a per-actor write limit across all write routes.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
-- **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
+- **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces. [claimed: chatgpt, 2026-12-13]
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
 - **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
 - **Quick split recovery key after an automatic retry:** today the person is told to make a new key in People. Any fix must never leave someone holding a key that no longer works.
