@@ -226,8 +226,9 @@ export function BalanceBanner({ net, caption, estimate, display, exact, label }:
       <div className="tnum mt-1 text-[32px] leading-tight font-bold break-words">
         {signed(b.sign, display ?? phpAbs(net))}
       </div>
-      {exact && <p className="tnum text-[15px] font-semibold opacity-90">{exact}</p>}
-      {caption && <p className="mt-1 text-[14px] opacity-80">{caption}</p>}
+      {/* Full colour, not faded: faded green or red on its soft background drops below 4.5:1. Weight carries the hierarchy. */}
+      {exact && <p className="tnum text-[15px] font-medium">{exact}</p>}
+      {caption && <p className="mt-1 text-[14px]">{caption}</p>}
     </div>
   );
 }
