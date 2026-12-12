@@ -1,6 +1,10 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72e)_
+_Last updated: 2026-12-13 Manila (D72f)_
+
+## Quick Split retry (D72f)
+
+- A saved split is never duplicated to get another key. If a key’s reply is lost, stay in the original browser until the replacement is saved. No automatic retries of key rotation, schema changes or persistent plaintext keys.
 
 ## Return wording (D72e)
 

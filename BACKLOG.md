@@ -13,7 +13,6 @@ See open pull requests; each one's body names its claim.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
 - **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
-- **Quick split recovery key after an automatic retry:** today the person is told to make a new key in People. Any fix must never leave someone holding a key that no longer works.
 - **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
@@ -38,6 +37,7 @@ See open pull requests; each one's body names its claim.
 
 ## Completed this session
 
+- **Quick split recovery after a retry** [claimed: chatgpt, 2026-12-13] in #17. No automatic rotation; an explicit replacement is protected against delayed replies.
 - **F8 Return-transfer wording** [claimed: chatgpt, 2026-12-13] in #13. Clearly attributable overpayments say “Give back” and pending returns wait for confirmation.
 - **Clear an open event after access loss** [claimed: chatgpt, 2026-12-13] in #12. A denied event refresh hides the previous event and its sheets.
 - **F4 Coarse write limit** [claimed: chatgpt, 2026-12-13] in #11. One 120/min budget across events, sessions and guests per real actor.

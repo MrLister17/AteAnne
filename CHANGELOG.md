@@ -10,6 +10,10 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Recover after a retried Quick Split save (2026-12-13 Manila, #17)
+
+- If the first save succeeds but its reply is lost, the retry no longer sends you to People to replace your recovery key. Keep your existing key or explicitly replace it where you are. A stale replacement asks again rather than silently invalidating another key.
+
 ### Explain a return after a correction (2026-12-13 Manila, #13)
 
 - When you owe money back to someone who overpaid you, Home, Pay and reminders now say “Give back”. A pending return shows how much was sent, without offering the same QR payment again.

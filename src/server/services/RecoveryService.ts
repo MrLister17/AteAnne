@@ -97,8 +97,13 @@ export class RecoveryService extends BaseService {
   }
 
   /** Rotate my own key (e.g. if I think it leaked). */
-  async rotate(actorId: string, eventId: string): Promise<{ recoveryKey: string }> {
+  async rotate(actorId: string, eventId: string, expectedVersion?: string): Promise<{ recoveryKey: string }> {
     return this.inEvent(actorId, eventId, async ({ tx, me }) => {
+      // A late Quick Split replacement must not invalidate the key just shown by a newer request.
+      const recoveryVersion = this.secrets.recoveryVersion(me.recoveryHash);
+      if (expectedVersion !== undefined && !this.secrets.safeEqual(expectedVersion, recoveryVersion)) {
+        throw new ConflictError("recovery_changed", "Your key already changed, so confirm again if you need a replacement", { recoveryVersion });
+      }
       const recoveryKey = `AA-${this.secrets.token()}`;
       await tx.member.update({ where: { id: me.id }, data: { recoveryHash: this.secrets.sha256(recoveryKey), recoveryExpiresAt: new Date(Date.now() + RECOVERY_TTL_MS) } });
       await this.audit(tx, eventId, me.id, "member.recovery_rotated");

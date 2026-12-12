@@ -1,5 +1,11 @@
 # Test report
 
+## Recovering a retried Quick Split (2026-12-13 Manila)
+
+- With synthetic events, dropped the successful save reply and the first confirmed replacement reply. Verified a single split, no key on replay, no rotation on cancel, no old-key advice after an uncertain response and a 409 before a fresh confirmation. The new key recovered the original member from a second browser.
+- Two replacements with the same version tag race under the event lock. Only one succeeds and a delayed attempt cannot supersede it. No live key or user data was used.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 Chromium tests at both phone sizes passed.
+
 ## Giving money back, F8 (2026-12-13 Manila)
 
 - The correction browser test starts with a confirmed PHP 50.00, corrects the dinner, checks “Give back” on Home and Pay and verifies that the original payment is still in history. A PHP 10.00 pending return hides the QR action and shows the sent amount. After confirmation the app shows only PHP 40.00 left.
