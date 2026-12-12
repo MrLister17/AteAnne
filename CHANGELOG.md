@@ -15,6 +15,7 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 - From ChatGPT's reviews of #8 and #10. The accessibility browser test now waits for the tab to be the current one and for its own heading to show, then for animations to finish, instead of fixed 300 and 400 ms pauses, so a slow tab switch can't scan the previous screen.
 - The accessibility test also runs on the 360 px Android project, not only iPhone 15.
 - `CLAUDE.md` now says to merge through GitHub pull requests once checks pass and never push to `main`, matching `AGENTS.md`.
+- The denied-refresh browser test (from #12) stubs the event request on the browser context instead of the page, because once the service worker controls the page Chromium can send requests past a page-level stub. It failed that way once in #19's checks.
 
 ### Build and test tooling updates (2026-12-13 Manila, #18)
 

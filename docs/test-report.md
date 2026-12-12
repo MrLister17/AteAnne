@@ -2,7 +2,7 @@
 
 ## Accessibility test waits and PR-only merge note (2026-12-13 Manila)
 
-- `tests/e2e/accessibility.spec.ts` with `--repeat-each=2` on iPhone 15 and 360 px Android: 16 passed in 1.1 min, with no fixed pauses left in the file. Lint (no errors) and typecheck passed. Only test, test config and `CLAUDE.md` changed, so unit, integration and build are unaffected.
+- Full browser suite on a fresh production build: 114 passed in 4.6 min (iPhone 15 and 360 px Android, including the accessibility spec at both sizes). `feedback.spec.ts` four times over: 56 passed. An earlier local run against a build left over from before #12 failed every denied-refresh case, which is why the fresh build matters.
 
 ## Build and test tooling updates, #18 (2026-12-13 Manila)
 

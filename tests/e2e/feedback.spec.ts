@@ -202,7 +202,9 @@ for (const status of [401, 403, 404]) {
       const heading = page.getByRole("heading", { name: "Feedback test" });
       await expect(heading).toBeVisible();
       if (status === 401) await ctx.clearCookies();
-      else await page.route(`**/api/events/${eventId}`, (route) => route.fulfill({ status, json: {} }));
+      // Route on the context, not the page: once the service worker controls the page, Chromium can send
+      // its requests past a page-level route, which made this case flaky in CI.
+      else await ctx.route(`**/api/events/${eventId}`, (route) => route.fulfill({ status, json: {} }));
       await page.getByRole("button", { name: "Refresh" }).click();
       await expect(page.getByRole("heading", { name: "You can’t open this event here" })).toBeVisible();
       await expect(heading).toHaveCount(0);
@@ -210,7 +212,7 @@ for (const status of [401, 403, 404]) {
       await expect(page.getByText("Couldn’t refresh, check your connection")).toHaveCount(0);
       if (status !== 401) {
         // An identical response after access returns must be rendered again.
-        await page.unroute(`**/api/events/${eventId}`);
+        await ctx.unroute(`**/api/events/${eventId}`);
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await expect(heading).toBeVisible();
       }
