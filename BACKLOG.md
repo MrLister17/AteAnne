@@ -11,7 +11,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 - **F2b Lazy Activity:** load the event's Activity list only when People → Activity opens, not with every refresh.
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
-- **F4 Coarse write limit:** a per-actor write limit across all write routes.
+- **F4 Coarse write limit:** a per-actor write limit across all write routes. [claimed: chatgpt, 2026-12-13]
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
