@@ -286,7 +286,7 @@ function EventLoader({ eventId }: { eventId: string }) {
             <Button full icon="refresh" busyLabel="Trying again…" onClick={() => reload()}>
               Try again
             </Button>
-            <Link href="/" className="min-h-12 rounded-2xl border border-line px-5 py-3 font-semibold">
+            <Link href="/" className="btn btn-secondary w-full">
               All events
             </Link>
           </div>
@@ -299,10 +299,10 @@ function EventLoader({ eventId }: { eventId: string }) {
         <h1 className="mt-4 text-[22px] font-bold">You can’t open this event here</h1>
         <p className="mt-2 text-muted">This phone isn’t a member of that event, so join with the code or recover access with your personal key</p>
         <div className="mt-6 grid gap-2">
-          <Link href="/join" className="min-h-12 rounded-2xl bg-violet px-5 py-3 font-semibold text-violet-ink">
+          <Link href="/join" className="btn btn-primary w-full">
             Join with a code
           </Link>
-          <Link href="/recover" className="min-h-12 rounded-2xl border border-line px-5 py-3 font-semibold">
+          <Link href="/recover" className="btn btn-secondary w-full">
             I have a recovery key
           </Link>
         </div>
@@ -388,11 +388,11 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
           </p>
         </div>
         {showBalance && net !== null && (
-          <div className="text-right" aria-label="My balance">
-            <p className={`tnum text-[15px] font-bold ${net > 0n ? "text-receive" : net < 0n ? "text-pay" : ""}`}>
+          <div className="max-w-[40%] shrink-0 text-right" role="group" aria-label="My balance">
+            <p className={`tnum truncate text-[15px] leading-tight font-bold ${net > 0n ? "text-receive" : net < 0n ? "text-pay" : ""}`}>
               {signed(net > 0n ? "+" : net < 0n ? "−" : "", shown(net, { abs: true }))}
             </p>
-            <p className="text-[11px] text-muted">{net > 0n ? "to receive" : net < 0n ? "to pay" : "settled"}{frozen ? "" : " · est."}</p>
+            <p className="text-[12px] leading-tight text-muted">{net > 0n ? "to receive" : net < 0n ? "to pay" : "settled"}{frozen ? "" : " · est."}</p>
           </div>
         )}
         <TutorialButton variant="icon" />
@@ -413,7 +413,7 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
       <ol className="mx-auto flex max-w-[520px] gap-1 px-4 pt-1 pb-2" aria-label="Event progress">
         {STEPS.map((label, i) => (
           <li key={label} className="flex-1" aria-current={i === step.index ? "step" : undefined}>
-            <span className={`block h-1.5 rounded-full ${i < step.index || view.event.phase === "DONE" ? "bg-violet" : i === step.index ? "bg-coral" : "bg-line"}`} />
+            <span className={`block h-1.5 rounded-full ${i < step.index || view.event.phase === "DONE" ? "bg-violet" : i === step.index ? "bg-coral" : "bg-line-strong"}`} />
             <span className="sr-only">
               {label}
               {i < step.index ? " (done)" : i === step.index ? " (current)" : ""}
@@ -470,11 +470,16 @@ function TabBar({ tab, setTab, view }: { tab: TabId; setTab: (t: TabId) => void;
               type="button"
               onClick={() => setTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
-              className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tab === t.id ? "text-violet" : "text-muted"}`}
+              className={`relative flex h-full w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${tab === t.id ? "text-violet" : "text-muted"}`}
             >
-              <Icon name={t.icon} size={24} />
+              {/* The current tab gets a soft pill behind its icon, so it reads as selected without relying on colour alone. */}
+              <span className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors ${tab === t.id ? "bg-violet-soft" : ""}`}>
+                <Icon name={t.icon} size={22} />
+              </span>
               {t.label}
-              {attention[t.id] && <span className="absolute top-2 right-[calc(50%-18px)] size-2.5 rounded-full bg-coral ring-2 ring-surface" aria-label="needs your attention" />}
+              {attention[t.id] && (
+                <span className="absolute top-1.5 right-[calc(50%-22px)] size-2.5 rounded-full bg-coral ring-2 ring-surface" role="img" aria-label="needs your attention" />
+              )}
             </button>
           </li>
         ))}
