@@ -1,4 +1,5 @@
 import { ValidationError } from "../errors";
+import { stripGrouping } from "./Currency";
 
 /** PHP 1,000,000.00 — documented per-receipt / per-line / per-adjustment bound. */
 export const MAX_RECEIPT_CENTAVOS = 100_000_000n;
@@ -28,9 +29,9 @@ export class Money {
     return new Money(centavos);
   }
 
-  /** Parse user input such as "1,234.5" or "180" (pesos, ≤ 2 decimals). */
+  /** Parse user input such as "1,234.5", "₱ 180" or "180" (pesos, ≤ 2 decimals; commas only as thousands separators). */
   static parsePesos(input: string): Money {
-    const cleaned = input.trim().replace(/,/g, "").replace(/^₱|^PHP\s*/i, "");
+    const cleaned = stripGrouping(input.trim().replace(/^(?:₱|PHP)\s*/i, ""));
     const match = DECIMAL_INPUT.exec(cleaned);
     if (!match) {
       throw new ValidationError("money_malformed", `"${input}" is not a valid peso amount (up to 2 decimals)`);
