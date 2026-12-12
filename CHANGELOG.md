@@ -10,6 +10,18 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Recover after a retried Quick Split save (2026-12-13 Manila, #17)
+
+- If the first save succeeds but its reply is lost, the retry no longer sends you to People to replace your recovery key. Keep your existing key or explicitly replace it where you are. A stale replacement asks again rather than silently invalidating another key.
+
+### Explain a return after a correction (2026-12-13 Manila, #13)
+
+- When you owe money back to someone who overpaid you, Home, Pay and reminders now say “Give back”. A pending return shows how much was sent, without offering the same QR payment again.
+
+### Hide private event details after a denied refresh (2026-12-13 Manila, #12)
+
+- If a refresh says the session or access is gone, the phone now clears the event and the open person sheet. Network interruptions still keep the last view with a warning.
+
 ### Limit repeated changes across events (2026-12-13 Manila, #11)
 
 - Actions by the same account now share a 120-request, one-minute write limit, including actions on behalf of guests. A blocked write returns 429 with the wait time. Checks for particular actions still apply, and reads remain available.
@@ -19,7 +31,7 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 - The event screen no longer queries or downloads recent actions on every refresh. Open Activity to see the latest 40, newest first. Closing the sheet stops its refreshes.
 - Activity checks membership and guest authority before returning a list or 304. No schema, ledger, payment or retention change.
 
-### Event screen refresh skips unchanged views (2026-12-12 Manila) · branch `improve/event-view-etag`
+### Event screen refresh skips unchanged views (2026-12-12 Manila) · merged to `main` (#7)
 
 Decision **D73**. No migration, money-rule or UI copy change.
 
@@ -28,6 +40,11 @@ Decision **D73**. No migration, money-rule or UI copy change.
 - **The server still builds the view.** A cheaper version check that skips loading the event was considered and left out (see D73): the view also changes with exchange rates, the date and writes that don't touch the event row, and a stale screen is worse than extra load.
 - **Other routes can opt in.** `route(handler, { etag: true })` in `src/server/http/route.ts`, read on the phone with `api.getIfChanged`. Only the event view uses it so far.
 - **Checks.** Reference, lint, typecheck, 376 unit, 135 integration, build and 93 browser tests passed locally. See [test report](docs/test-report.md).
+
+### Accessibility check on every main screen (2026-12-13 Manila) · branch `claude/accessibility-checks`
+
+- **New browser test.** `tests/e2e/accessibility.spec.ts` runs axe-core's WCAG 2.2 A and AA rules on Home, the sample split, quick split, Start, Join, Recover, Offline and Not found, and on an event's Home, Receipts, Claim and People during Add & claim and Home and Pay during Pay, in light and dark mode. Any violation fails the test with the rule and the element (D74).
+- **Fixed.** People's roster rows were named only "View Lola", hiding the visible "(you)" and status text from screen readers and voice control (WCAG 2.5.3). The name now comes from the visible text with a hidden "View " in front.
 
 ## Ready for many people at once (2026-12-12 Manila) · merged to `main` and deployed
 

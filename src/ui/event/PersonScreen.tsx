@@ -87,11 +87,19 @@ export function PersonScreen({ memberId, onClose }: { memberId: string; onClose:
 
           {s ? (
             <div className="mt-8 space-y-4">
-              {pays.map((e) => (
+              {pays.map((e) => e.returning && !e.settled && (e.pending !== "0" || e.disputed || view.cash.paused || view.event.cancelled) ? (
+                <Big
+                  key={e.id}
+                  tone="neutral"
+                  title={e.pending !== "0" ? `Sent back to ${name(e.to)}` : `Return to ${name(e.to)} on hold`}
+                  amount={e.pending !== "0" ? e.pending : e.outstanding}
+                  note={e.pending !== "0" ? `Waiting for ${name(e.to)} to confirm` : "Do not send money yet"}
+                />
+              ) : (
                 <Big
                   key={e.id}
                   tone={e.settled ? "done" : "pay"}
-                  title={e.settled ? `Paid ${name(e.to)}` : `Pay ${name(e.to)}`}
+                  title={e.returning ? `Money back to ${name(e.to)}` : e.settled ? `Paid ${name(e.to)}` : `Pay ${name(e.to)}`}
                   amount={e.settled ? e.amount : e.outstanding}
                   note={e.settled ? "Confirmed received ✓" : BigInt(e.verified) > 0n ? `${money(e.verified, ccy)} already received · ${money(e.amount, ccy)} in all` : BigInt(e.pending) > 0n ? `${money(e.pending, ccy)} sent, waiting for ${name(e.to)} to confirm` : undefined}
                   avatar={{ name: name(e.to), seq: seq(e.to) }}

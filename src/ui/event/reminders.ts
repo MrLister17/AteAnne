@@ -50,7 +50,7 @@ function reminderLine(task: TaskView, name: (id: string) => string, ccy: string)
     case "shareDetails":
       return "Add how you want to be paid (cash or QR) in Pay";
     case "pay":
-      return `Check the latest instructions, pay ${money(task.amount, ccy)} to ${name(task.toId)}, then record it in the app (if you already sent it, record that transfer and do not send it again)`;
+      return `Check the latest instructions, ${task.returning ? "give back" : "pay"} ${money(task.amount, ccy)} to ${name(task.toId)}, then record it in the app (if you already sent it, record that transfer and do not send it again)`;
     case "confirmCash":
       return `Check whether ${cashAmount(task, ccy)} from ${name(task.fromId)} arrived, then confirm it or say it didn't in the app`;
     case "sortOutCash":

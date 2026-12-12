@@ -24,6 +24,18 @@ describe("append-only bill corrections", () => {
     ])).toEqual([]);
   });
 
+  it("labels only direct, fully attributable returns without changing the plan", () => {
+    const raw = new Map([["a", 1000n], ["b", -1000n], ["c", 0n]]);
+    const earlier = { from: "b", to: "a", amount: 5000n, source: "edge" as const };
+    const edge = { from: "a", to: "b", amount: 4000n };
+    expect(ledger.isReturn(edge, raw, [earlier])).toBe(true);
+    expect(ledger.isReturn(edge, raw, [])).toBe(false);
+    expect(ledger.isReturn(edge, raw, [{ ...earlier, source: "cash" }])).toBe(false);
+    expect(ledger.isReturn(edge, raw, [{ ...earlier, from: "c" }])).toBe(false);
+    expect(ledger.isReturn(edge, raw, [earlier, { ...edge, source: "edge", amount: 2000n }])).toBe(false);
+    expect(ledger.isReturn(edge, new Map([["a", -1000n], ["b", 1000n]]), [earlier])).toBe(false);
+  });
+
   it("rejects unknown identities or non-conserved balances", () => {
     expect(() => ledger.remaining([["a", 0n]], [{ from: "x", to: "a", amount: 1n }])).toThrow(/outside the roster/);
     expect(() => ledger.plan([["a", 1n]], [])).toThrow(/conserve/);
