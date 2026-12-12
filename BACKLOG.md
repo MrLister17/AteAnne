@@ -8,6 +8,7 @@ See open pull requests; each one's body names its claim.
 
 ## Ready to take
 
+- **F6 Reason sheets:** replace correction and reversal prompts with sheets ([S9 follow-up](docs/sprint-s9-plan.md)). [claimed: chatgpt, 2026-12-13]
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
