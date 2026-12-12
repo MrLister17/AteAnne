@@ -135,6 +135,11 @@ export abstract class BaseService {
    * happened to finish last. Returns the resulting phase.
    */
   protected async advanceIfReady(tx: Tx, eventId: string): Promise<Phase> {
+    // Cheap check first: before "Everyone's here" (when most saving happens), after a freeze, or while
+    // cancelled, nothing can freeze whatever the claims say, so skip reloading the whole event under the lock.
+    const head = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { phase: true, cancelled: true, rosterLockedAt: true, _count: { select: { snapshots: true } } } });
+    const possible = AutoAdvance.next({ phase: head.phase, cancelled: head.cancelled, rosterLocked: Boolean(head.rosterLockedAt), hasStatement: head._count.snapshots > 0, freezeReady: true });
+    if (possible !== "SETTLING") return head.phase;
     const agg = await this.repo.load(tx, eventId);
     const open = agg.phase === "COLLECTING" || agg.phase === "ALLOCATING" || agg.phase === "REVIEWING";
     const target = AutoAdvance.next({
