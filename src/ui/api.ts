@@ -48,6 +48,28 @@ export const DEFAULT_TIMEOUT_MS = 20_000;
 export const UPLOAD_TIMEOUT_MS = 60_000;
 /** Never wait longer than this between automatic retries; a longer Retry-After is shown to the person instead. */
 export const MAX_RETRY_WAIT_MS = 8_000;
+/** Conditional reads keep one answer per URL and person acted for, for a few event screens at most (D73). */
+export const MAX_KEPT_ANSWERS = 8;
+
+/** Answer to a conditional read (D73). */
+export interface Conditional<T> {
+  value: T;
+  /**
+   * False when the server answered 304: nothing changed since the last answer
+   * to the same URL for the same person, and `value` is that answer's object.
+   */
+  changed: boolean;
+}
+
+/** An entity tag that is safe to send back as If-None-Match (RFC 9110 etagc, ASCII only). */
+const ENTITY_TAG = /^(?:W\/)?"[\x21\x23-\x7E]*"$/;
+
+/** A conditional read's kept answer belongs to one URL asked as one person: switching who you act for never shares it. */
+function keptKey(actingAs: string | null, path: string): string {
+  return JSON.stringify([actingAs, path]);
+}
+
+const UNEXPECTED_REPLY = "Got an unexpected reply, so check your connection (public Wi-Fi may need a sign-in) and try again";
 
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -117,7 +139,7 @@ function noAnswerError(kind: "offline" | "timeout" | "dropped", unsureWrite: boo
   return new ApiError(0, "offline", unsureWrite ? "The connection dropped and it may not have saved, so refresh and check before trying again" : "Couldn’t reach Hatian, so check your connection and try again");
 }
 
-type Outcome<T> = { ok: true; value: T } | { ok: false; error: ApiError; retry: boolean; retryAfter: number | null };
+type Outcome<T> = { ok: true; value: T; changed: boolean } | { ok: false; error: ApiError; retry: boolean; retryAfter: number | null };
 
 /** Small typed client: JSON in/out, same-origin cookies, no caching, timeouts and careful retries. */
 export class ApiClient {
@@ -128,18 +150,30 @@ export class ApiClient {
    */
   private actingAs: string | null = null;
 
+  /**
+   * The last answer to each conditional read and its ETag, keyed by URL and by
+   * who is being acted for (D73), oldest first. Only ever sent back as
+   * If-None-Match by the same person for the same URL; the server compares it
+   * with that caller's own current view, so a 304 can't hand anyone else's copy.
+   */
+  private readonly kept = new Map<string, { etag: string; value: unknown }>();
+
   setActingAs(memberId: string | null) {
     this.actingAs = memberId;
   }
 
   async request<T>(method: string, path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
+    return (await this.send<T>(method, path, body, opts, false)).value;
+  }
+
+  private async send<T>(method: string, path: string, body: unknown, opts: RequestOptions, conditional: boolean): Promise<Conditional<T>> {
     const repeatable = isSafeToRepeat(method, body);
     const retries = repeatable ? (opts.retries ?? 2) : 0;
     if (!opts.quiet) track(1);
     try {
       for (let attempt = 0; ; attempt++) {
-        const out = await this.once<T>(method, path, body, opts, repeatable);
-        if (out.ok) return out.value;
+        const out = await this.once<T>(method, path, body, opts, repeatable, conditional);
+        if (out.ok) return { value: out.value, changed: out.changed };
         const canRetry = out.retry && attempt < retries && !opts.signal?.aborted && !offlineNow();
         // A long Retry-After is the person's to wait out, not ours.
         if (!canRetry || (out.retryAfter !== null && out.retryAfter * 1000 > MAX_RETRY_WAIT_MS)) throw out.error;
@@ -150,11 +184,27 @@ export class ApiClient {
     }
   }
 
-  private async once<T>(method: string, path: string, body: unknown, opts: RequestOptions, repeatable: boolean): Promise<Outcome<T>> {
+  /** Remember a conditional read's answer under its ETag; an answer without a usable ETag isn't kept. */
+  private keep(key: string, etag: string | null, value: unknown) {
+    this.kept.delete(key);
+    if (!etag || !ENTITY_TAG.test(etag)) return;
+    this.kept.set(key, { etag, value });
+    for (const oldest of this.kept.keys()) {
+      if (this.kept.size <= MAX_KEPT_ANSWERS) break;
+      this.kept.delete(oldest);
+    }
+  }
+
+  private async once<T>(method: string, path: string, body: unknown, opts: RequestOptions, repeatable: boolean, conditional: boolean): Promise<Outcome<T>> {
     const write = !(method === "GET" || method === "HEAD");
     const upload = typeof FormData !== "undefined" && body instanceof FormData;
     // Nothing leaves the phone, so nothing could have been saved.
     if (offlineNow()) return { ok: false, error: write ? new ApiError(0, "offline", "You’re offline and nothing was saved, so try again when connected") : noAnswerError("offline", false), retry: false, retryAfter: null };
+
+    // Read once: the acting-as header, and the kept copy it selects, always describe the same person.
+    const actingAs = this.actingAs;
+    const key = conditional && method === "GET" ? keptKey(actingAs, path) : null;
+    const copy = key ? this.kept.get(key) : undefined;
 
     // One controller for both the caller's cancel and our timeout.
     const ctl = new AbortController();
@@ -179,7 +229,8 @@ export class ApiClient {
           headers: {
             accept: "application/json",
             ...(body !== undefined && !upload ? { "content-type": "application/json" } : {}),
-            ...(this.actingAs ? { [ACT_AS_HEADER]: this.actingAs } : {}),
+            ...(actingAs ? { [ACT_AS_HEADER]: actingAs } : {}),
+            ...(copy ? { "if-none-match": copy.etag } : {}),
           },
           body: upload ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
         });
@@ -192,6 +243,17 @@ export class ApiClient {
         return { ok: false, error: noAnswerError(kind, write && !repeatable), retry: true, retryAfter: null };
       }
 
+      // 304: the server still has exactly the copy whose ETag went out, so that copy is the answer.
+      if (res.status === 304) {
+        if (!key || !copy) return { ok: false, error: new ApiError(304, "bad_response", UNEXPECTED_REPLY), retry: false, retryAfter: null };
+        // Most recently used now, unless a newer answer replaced it meanwhile.
+        if (this.kept.get(key) === copy) {
+          this.kept.delete(key);
+          this.kept.set(key, copy);
+        }
+        return { ok: true, value: copy.value as T, changed: false };
+      }
+
       let data: Record<string, unknown> & { error?: { code?: string; message?: string } } = {};
       let parsed = true;
       try {
@@ -201,9 +263,12 @@ export class ApiClient {
       }
       if (res.ok) {
         // e.g. a public Wi-Fi sign-in page answering instead of us
-        if (!parsed) return { ok: false, error: new ApiError(res.status, "bad_response", "Got an unexpected reply, so check your connection (public Wi-Fi may need a sign-in) and try again"), retry: false, retryAfter: null };
-        return { ok: true, value: data as T };
+        if (!parsed) return { ok: false, error: new ApiError(res.status, "bad_response", UNEXPECTED_REPLY), retry: false, retryAfter: null };
+        if (key) this.keep(key, res.headers.get("etag"), data);
+        return { ok: true, value: data as T, changed: true };
       }
+      // No access any more (removed, signed out, not found): stop keeping that person's copy.
+      if (key && res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) this.kept.delete(key);
 
       const retryAfter = parseRetryAfter(res.headers.get("retry-after"));
       const e = (parsed && data && typeof data === "object" ? data.error : undefined) ?? {};
@@ -222,6 +287,15 @@ export class ApiClient {
   /** Reads are quiet by default: background refreshes don't flash the activity bar. */
   get<T>(path: string, opts: RequestOptions = {}) {
     return this.request<T>("GET", path, undefined, { quiet: true, ...opts });
+  }
+  /**
+   * A read that downloads only what changed (D73). The ETag of the last answer
+   * to this URL, asked as the same person (acting-as included), goes out as
+   * If-None-Match, and a 304 resolves with that answer's object and
+   * `changed: false`. A route that sends no ETag answers in full every time.
+   */
+  getIfChanged<T>(path: string, opts: RequestOptions = {}): Promise<Conditional<T>> {
+    return this.send<T>("GET", path, undefined, { quiet: true, ...opts }, true);
   }
   post<T>(path: string, body: unknown = {}, opts?: RequestOptions) {
     return this.request<T>("POST", path, body, opts);

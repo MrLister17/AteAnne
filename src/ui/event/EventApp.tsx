@@ -14,6 +14,7 @@ import { TutorialButton } from "../tutorial/TutorialProvider";
 import { everyoneAnswered } from "./todo";
 import { tabForNext } from "./next";
 import { startPolling } from "../net/poll";
+import { LastShown } from "../net/lastShown";
 
 /*
  * Home is in the first download; the other tabs and the person sheet load on
@@ -43,8 +44,8 @@ let viewRequestSeq = 0;
 let viewInFlight: Promise<boolean> | null = null;
 /** When the view last loaded, for "Offline · showing 3:42 PM". */
 let viewLoadedAt: Date | null = null;
-/** The last view as JSON: a refresh that brings nothing new skips re-rendering every tab (most 15 s refreshes). */
-let lastViewJson: string | null = null;
+/** The view on screen: a refresh that brings nothing new (a 304, most 15 s refreshes) skips re-rendering every tab. */
+const shownView = new LastShown<View>();
 
 const actingKey = (eventId: string) => `ateanne:acting:${eventId}`;
 function readActing(eventId: string): string | null {
@@ -129,7 +130,7 @@ function EventLoader({ eventId }: { eventId: string }) {
     () => () => {
       viewLoadedAt = null;
       viewInFlight = null;
-      lastViewJson = null;
+      shownView.forget();
       try {
         sessionStorage.removeItem(actingKey(eventId));
       } catch {
@@ -151,11 +152,11 @@ function EventLoader({ eventId }: { eventId: string }) {
   const fetchView = useCallback(async (): Promise<boolean> => {
     const mine = ++viewRequestSeq;
     try {
-      const next = await api.get<View>(`/api/events/${eventId}`);
+      // Conditional (D73): when nothing changed for this person since the last answer, the server sends a bodiless 304
+      // and this resolves with that same answer, so there is nothing to download, compare or re-render.
+      const { value: next } = await api.getIfChanged<View>(`/api/events/${eventId}`);
       if (mine !== viewRequestSeq) return true; // a newer request wins
-      const json = JSON.stringify(next);
-      if (json !== lastViewJson) setView(next);
-      lastViewJson = json;
+      if (shownView.update(next)) setView(next);
       setError(null);
       setStale(null);
       viewLoadedAt = new Date();
@@ -203,8 +204,9 @@ function EventLoader({ eventId }: { eventId: string }) {
         /* private mode: acting still works until the page reloads */
       }
       api.setActingAs(memberId);
+      viewRequestSeq++; // an answer still on its way for the previous person is dropped
       setView(null); // never show one person's screen while switching to another
-      lastViewJson = null;
+      shownView.forget();
       setActingAs(memberId);
       setTabState("overview");
       setFocus(null);
