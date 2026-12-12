@@ -384,6 +384,21 @@ export class EventAggregate {
     return [...edges, ...this.effectiveCash()];
   }
 
+  /** Only earlier statements count: paying a return in parts must not change its label. */
+  returnEdgeIds(snapshot: SnapshotRecord): Set<string> {
+    if (this.record.snapshots.length < 2) return new Set();
+    const current = new Set(snapshot.edges.flatMap((e) => e.reports.map((r) => r.id)));
+    const carried = this.confirmedTransfers().filter((p) => p.source !== "edge" || !current.has(p.reportId));
+    const raw = new Map(snapshot.shares.map((s) => [s.memberId, s.netCentavos]));
+    const ledger = new CorrectionLedger();
+    const returns = new Set<string>();
+    for (const e of snapshot.edges) {
+      const edge = { from: e.fromMemberId, to: e.toMemberId, amount: e.amountCentavos };
+      if (ledger.isReturn(edge, raw, carried)) returns.add(e.id);
+    }
+    return returns;
+  }
+
   // ---- event-level cash (D64) --------------------------------------------
 
   /** Confirmed, non-reversed cash handoffs. */

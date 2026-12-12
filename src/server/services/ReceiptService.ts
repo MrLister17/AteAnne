@@ -152,7 +152,7 @@ export class ReceiptService extends BaseService {
         const me = agg.memberForActor(actorId);
         agg.assertOwner(me.id);
         if (!agg.record.receipts.some((r) => r.id === saved.receiptId)) throw new ConflictError("quick_split_removed", "This expense was removed, so start a new draft to save it again");
-        return { eventId: saved.eventId, memberId: me.id, receiptId: saved.receiptId, joinCode: agg.record.cancelled ? null : events.revealCode(agg.record), recoveryKey: null, replayed: true };
+        return { eventId: saved.eventId, memberId: me.id, receiptId: saved.receiptId, joinCode: agg.record.cancelled ? null : events.revealCode(agg.record), recoveryKey: null, recoveryVersion: this.secrets.recoveryVersion(me.recoveryHash), replayed: true };
       }
       const { credentials, memberIds } = await events.createInTransaction(tx, actorId, eventData, guestNames);
       const { eventId } = credentials;

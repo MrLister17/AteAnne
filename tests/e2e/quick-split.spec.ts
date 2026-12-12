@@ -129,6 +129,80 @@ test("preview, recover, retry a selected split, and confirm a payment", async ({
 });
 
 
+test("a lost first save never silently changes the key and offers recovery in place", async ({ page, browser, baseURL }, testInfo) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { configurable: true, value: true }));
+  const savePath = "/api/events/quick-split";
+  let saves = 0;
+  let replacements = 0;
+  let original!: { eventId: string; memberId: string; recoveryKey: string };
+  page.on("request", (req) => {
+    if (req.method() !== "POST") return;
+    const path = new URL(req.url()).pathname;
+    if (path === savePath) saves++;
+    if (path.endsWith("/recovery-key")) replacements++;
+  });
+  await page.route(`**${savePath}`, async (route) => {
+    const result = await route.fetch();
+    expect(result.ok()).toBe(true);
+    original = await result.json();
+    await route.abort();
+  }, { times: 1 });
+  await page.goto("/quick-split");
+  await page.getByLabel("What did you split?").fill("Lunch ₱120 with Anne");
+  await page.getByRole("button", { name: "Review split", exact: true }).click();
+  await page.getByLabel("Your name", { exact: true }).fill("Sam");
+  await page.getByRole("button", { name: "Save split", exact: true }).click();
+  const replace = page.getByRole("button", { name: "Make a replacement key" });
+  await expect(replace).toBeVisible();
+  await expect(page.getByTestId("recovery-key")).toHaveCount(0);
+  expect(saves).toBe(2);
+  expect(replacements).toBe(0);
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("stop working");
+    await dialog.dismiss();
+  });
+  await replace.click();
+  expect(replacements).toBe(0);
+  await expect(page.getByRole("button", { name: "Open my event" })).toBeEnabled();
+  await page.route("**/recovery-key", async (route) => {
+    const result = await route.fetch();
+    expect(result.ok()).toBe(true);
+    await route.abort();
+  }, { times: 1 });
+  page.once("dialog", (dialog) => dialog.accept());
+  await replace.click();
+  await expect(page.getByText(/Your key may have changed/)).toBeVisible();
+  await expect(page.getByText(/If you already saved a key/)).toHaveCount(0);
+  await expect(page.getByTestId("recovery-key")).toHaveCount(0);
+  expect(replacements).toBe(1);
+  page.once("dialog", (dialog) => dialog.accept());
+  await replace.click();
+  await expect(page.getByText(/Your key already changed/)).toBeVisible();
+  await expect(page.getByText(/If you already saved a key/)).toHaveCount(0);
+  expect(replacements).toBe(2);
+  await expect(page.getByTestId("recovery-key")).toHaveCount(0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await replace.click();
+  const key = page.getByTestId("recovery-key");
+  await expect(key).toHaveText(/^AA-/);
+  const fresh = (await key.textContent())!.trim();
+  expect(fresh).not.toBe(original.recoveryKey);
+  expect(replacements).toBe(3);
+  await expect(page.getByRole("button", { name: "Open my event" })).toBeDisabled();
+  const phone = await browser.newContext({ ...testInfo.project.use, baseURL });
+  try {
+    const recover = (value: string) => phone.request.post("/api/recover", { headers: { origin: baseURL! }, data: { key: value } });
+    expect((await recover(original.recoveryKey)).ok()).toBe(false);
+    const success = await recover(fresh);
+    expect(success.ok()).toBe(true);
+    const view: EventView = await (await phone.request.get(`/api/events/${original.eventId}`)).json();
+    expect(view.me.memberId).toBe(original.memberId);
+    expect(view.receipts).toHaveLength(1);
+  } finally {
+    await phone.close();
+  }
+});
+
 test("the sample split can be edited without accessing or saving an event", async ({ page }) => {
   const eventRequests: string[] = [];
   page.on("request", (request) => {

@@ -20,6 +20,22 @@ Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` al
 - **API.** `POST /api/events/:eventId/members/:memberId/deactivate` with `{ "confirmed": true }` returns `{ phase }` (it can freeze the bill when that person was the last one waited on). Errors: 409 `deactivation_blocked` with `blockers`, 409 `cannot_deactivate_owner` or `event_done`, 403 `not_manager` or `owner_only`, 400 `acting_not_supported`. New elsewhere: 409 `receipt_locked` (edit or delete), 409 `recipient_inactive` (payment report), 409 `member_inactive` (a guest's access key), and in the view `members[].deactivationBlockers`, `receipts[].lockedBy` and `receipts[].splitMemberIds`.
 - **Checks.** Reference, lint, types, 394 unit tests (28 files) and 157 integration tests (26 files), the production build and all 105 Chromium cases (iPhone 15 and 360 px Android, `accessibility.spec.ts` included) passed locally. New: 18 unit tests, 18 integration tests (`deactivation.test.ts`, including a payment report racing the deactivation in both orders) and 6 browser cases (`deactivate.spec.ts`). See [`docs/test-report.md`](docs/test-report.md).
 
+### Keep a correction reason while resolving an error (2026-12-13 Manila, #20)
+
+- The bill organizer and a payment recipient can review what will change before they confirm. The sheet keeps the reason if the server refuses the request. Cancelling makes no change.
+
+### Recover after a retried Quick Split save (2026-12-13 Manila, #17)
+
+- If the first save succeeds but its reply is lost, the retry no longer sends you to People to replace your recovery key. Keep your existing key or explicitly replace it where you are. A stale replacement asks again rather than silently invalidating another key.
+
+### Explain a return after a correction (2026-12-13 Manila, #13)
+
+- When you owe money back to someone who overpaid you, Home, Pay and reminders now say “Give back”. A pending return shows how much was sent, without offering the same QR payment again.
+
+### Hide private event details after a denied refresh (2026-12-13 Manila, #12)
+
+- If a refresh says the session or access is gone, the phone now clears the event and the open person sheet. Network interruptions still keep the last view with a warning.
+
 ### Limit repeated changes across events (2026-12-13 Manila, #11)
 
 - Actions by the same account now share a 120-request, one-minute write limit, including actions on behalf of guests. A blocked write returns 429 with the wait time. Checks for particular actions still apply, and reads remain available.

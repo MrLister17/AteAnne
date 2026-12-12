@@ -163,27 +163,29 @@ function EventLoader({ eventId }: { eventId: string }) {
       return true;
     } catch (e) {
       if (mine !== viewRequestSeq) return false;
-      if (actingAs && e instanceof ApiError && [400, 403, 404].includes(e.status)) {
+      const stopActing = actingAs && e instanceof ApiError && [400, 403, 404].includes(e.status);
+      if (stopActing || (e instanceof ApiError && [401, 403, 404].includes(e.status))) {
+        // A denied read is not an offline snapshot. Forget the rendered answer
+        // as well as the API cache, including any sheet for the previous viewer.
+        shownView.forget();
+        viewLoadedAt = null;
+        setView(null);
+        setPersonFor(null);
+        setFocus(null);
+        setStale(null);
+      }
+      if (stopActing) {
         // The guest took over with their own phone, or was removed: go back to being yourself.
         try {
           sessionStorage.removeItem(actingKey(eventId));
         } catch {
           /* private mode */
         }
+        setError(null);
         setActingAs(null);
         return false;
       }
-      if (e instanceof ApiError) {
-        setError(e);
-        if (e.status === 401 || e.status === 403 || e.status === 404) {
-          // This phone can't open the event anymore (deactivated, removed, or the event was deleted):
-          // say so instead of leaving up a screen where nothing can be saved (D76).
-          shownView.forget();
-          viewLoadedAt = null;
-          setView(null);
-          return false;
-        }
-      }
+      if (e instanceof ApiError) setError(e);
       // Keep showing what we had, and say so, when the connection or the server is the problem.
       const transient = !(e instanceof ApiError) || e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
       if (viewLoadedAt && transient) {
@@ -448,7 +450,7 @@ function Header({ view, showBalance, stale, onRefresh, onStopActing, onShow }: {
           aria-label="Refresh"
           onClick={() =>
             onRefresh().then((ok) => {
-              if (!ok) toast("Couldn’t refresh, check your connection", "error");
+              if (!ok && viewLoadedAt) toast("Couldn’t refresh, check your connection", "error");
               return ok;
             })
           }
