@@ -15,6 +15,18 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 - Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
 - Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
 
+### Appearance: Match my phone, Light or Dark (2026-12-13 Manila) · branch `claude/theme-colour`
+
+Decision **D75**. No migration, server or money-rule change. New UI copy: the Appearance group with Match my phone, Light and Dark.
+
+- **Pick a theme on this phone.** The start screen (`/`) now ends with an Appearance choice, just above the line about money moving outside the app: Match my phone (the default), Light or Dark. It applies to every screen. The choice is kept on the device only (`localStorage` key `ateanne:theme`) and never sent to the server; Match my phone stores nothing.
+- **No flash of the wrong theme.** A tiny script in the root layout's `<head>` applies a saved Light or Dark while the page is still being parsed, so the first paint is already right, and Light wins even when the phone is in dark mode.
+- **The browser bar, form controls and scrollbars match.** A chosen theme puts its own `theme-color` meta in front of the two per-scheme ones, and `color-scheme` follows the theme. Match my phone keeps working with no script at all.
+- **One dark token list.** `globals.css` now defines Tailwind's `dark` variant as "phone dark unless Light was chosen, or Dark chosen", and the dark tokens are written once instead of twice. `dark:` utilities follow the choice too.
+- **A real radio group.** The picker is the new `SegmentedChoice` in `src/ui/components/ui.tsx`: native radios in a labelled radio group, so screen readers say "radio button, 1 of 3" and arrow keys move the choice; each option is at least 44 px tall and the three fit one row at 360 px.
+- **Content-Security-Policy unchanged.** `script-src` already allows inline scripts, and adding a hash now would make browsers ignore `'unsafe-inline'` and block Next's own inline scripts. A unit test fails the day a hash or nonce is added without the theme script's hash.
+- **Checks.** Reference, lint, typecheck, 400 unit, 135 integration, build and 30 browser tests passed locally, and an axe-core WCAG 2.2 A/AA scan of the start screen found no issues with any choice on a light or dark phone. See [test report](docs/test-report.md).
+
 ### Keep a correction reason while resolving an error (2026-12-13 Manila, #20)
 
 - The bill organizer and a payment recipient can review what will change before they confirm. The sheet keeps the reason if the server refuses the request. Cancelling makes no change.
