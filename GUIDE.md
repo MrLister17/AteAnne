@@ -237,7 +237,8 @@ Always run the checks in [section 10](#10-tests-and-checks) before pushing.
 | **Tutorial steps** (text, order, pictures) | `src/ui/tutorial/steps.tsx`: each step is one object `{ who, title, points, art }` |
 | **First-visit prompt** wording | `WelcomeAsk` in `src/ui/tutorial/TutorialProvider.tsx` |
 | **Button look** (shape, colours, pressed state) | The `.btn…` classes in `src/app/globals.css`; pick a style with `<Button variant="primary|secondary|tonal|ghost|danger|receive|add">` |
-| **Colors / dark mode** | CSS variables at the top of `src/app/globals.css` (`--violet`, `--coral`, `--bg`, …) |
+| **Colors / dark mode** | CSS variables at the top of `src/app/globals.css` (`--violet`, `--coral`, `--bg`, …); the dark values are listed once, in `@variant dark` inside `:root`. Keep `--bg` equal to `THEME_COLOR` in `src/ui/theme/theme.ts`, the browser bar colour |
+| **Appearance choice** (Match my phone, Light, Dark) | `src/ui/theme/theme.ts` (saved choice and the inline script that applies it before the first paint) and `src/ui/theme/Appearance.tsx` (the picker on the start screen); see D75 |
 | **App name / icon / home-screen title** | `src/app/manifest.ts`, `src/app/layout.tsx`, icons via `scripts/make-icons.mjs` then `npm run icons` |
 | **Auto-delete period (30 days)** | Vercel env var `EVENT_RETENTION_DAYS` (no code change) |
 | **Max people / receipts / lines** | `MAX_MEMBERS`, `MAX_RECEIPTS`, `MAX_LINES` in `src/server/aggregate/EventAggregate.ts`, plus the matching Zod limits in `src/server/validation.ts` |

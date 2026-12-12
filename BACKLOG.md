@@ -14,7 +14,6 @@ See open pull requests; each one's body names its claim.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
-- **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
 - **Several funders on one receipt** and pooled advances.
@@ -22,6 +21,7 @@ See open pull requests; each one's body names its claim.
 
 ## Done
 
+- **Appearance choice:** Match my phone, Light or Dark on the start screen (#16, D75).
 - **F2a Lighter event-screen refreshes:** unchanged event views answer 304 (#7, D73).
 - **Accessibility check on every main screen:** axe WCAG 2.2 A/AA in the browser tests, light and dark (#10, D74).
 

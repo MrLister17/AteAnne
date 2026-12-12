@@ -5,6 +5,8 @@ import { TutorialProvider } from "@/ui/tutorial/TutorialProvider";
 import { SetupBanner } from "@/ui/pwa/SetupBanner";
 import { InstallProvider } from "@/ui/pwa/InstallProvider";
 import { WebAnalytics } from "@/ui/analytics/WebAnalytics";
+import { ThemeSync } from "@/ui/theme/Appearance";
+import { THEME_COLOR, THEME_SCRIPT } from "@/ui/theme/theme";
 
 export const metadata: Metadata = {
   title: { default: "Hatian", template: "%s · Hatian" },
@@ -28,16 +30,23 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // The browser bar follows the phone; a chosen Light or Dark adds its own meta in front of these (D75).
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbf7f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#15121b" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-PH">
+    // The theme script sets data-theme on <html> before React hydrates, hence suppressHydrationWarning (D75).
+    <html lang="en-PH" suppressHydrationWarning>
+      <head>
+        {/* Runs while the page is parsed, so a chosen Light or Dark is on screen from the first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="antialiased">
+        <ThemeSync />
         <SetupBanner />
         <InstallProvider><TutorialProvider>{children}</TutorialProvider></InstallProvider>
         <ServiceWorkerRegistrar />
