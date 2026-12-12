@@ -205,14 +205,11 @@ export function PeopleTab() {
             const entry = m.entryComplete ? "Entry done" : "Still entering";
             const status = !m.active ? "Inactive" : event.phase === "COLLECTING" ? entry : null;
             const description = [role, status].filter(Boolean).join(" · ");
-            const statusId = description ? `person-${m.id}-status` : undefined;
             return (
               <li key={m.id}>
                 <button
                   type="button"
-                  aria-label={`View ${m.displayName}`}
                   aria-haspopup="dialog"
-                  aria-describedby={statusId}
                   className="flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-2 text-left active:bg-surface-2"
                   onClick={() => {
                     setPersonId(m.id);
@@ -222,14 +219,16 @@ export function PeopleTab() {
                 >
                   <Avatar name={m.displayName} seq={m.seq} />
                   <span className="min-w-0 flex-1">
+                    {/* The name comes from the visible text (WCAG 2.5.3), so "View Lola" also works for voice control. */}
                     <span className="block truncate font-semibold">
+                      <span className="sr-only">View </span>
                       {m.displayName}
                       {m.isMe && (
                         <span className="font-normal text-muted"> (you)</span>
                       )}
                     </span>
                     {description && (
-                      <span id={statusId} className="mt-0.5 block text-[13px] break-words text-muted">
+                      <span className="mt-0.5 block text-[13px] break-words text-muted">
                         {description}
                       </span>
                     )}

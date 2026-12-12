@@ -700,3 +700,9 @@ Run with `npx tsx scripts/try-scan.ts <image>` against Groq's API with the owner
 - Restore rehearsal used dev data without snapshots or images.
 - Screen-reader walkthrough (labels and roles are tested automatically; no VoiceOver/TalkBack session).
 - Any real-world payments, research or pilot outcomes: none have happened.
+
+## Accessibility check (D74, 2026-12-13 Manila)
+
+- Local Chromium, production build, isolated test database: the new accessibility spec passed in light and dark mode (4 tests). Its first run found one problem, roster rows whose names left out their visible text, now fixed.
+- Full browser suite after the fix: 96 passed (94 before plus the new spec in two modes). Lint and types clean.
+- axe-core checks what can be measured automatically. It doesn't replace trying the app with VoiceOver on a real iPhone.
