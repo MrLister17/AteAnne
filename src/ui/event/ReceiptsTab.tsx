@@ -10,6 +10,7 @@ import { ReceiptView, useAction, useEvent, useInlineAction } from "./EventContex
 import { useReceiptScanner } from "./useReceiptScanner";
 import { ScanOffNote, ScanPanel } from "./ScanPanel";
 import { includedInReceipt } from "./todo";
+import { namesList } from "./next";
 import type { ScannedDraft } from "@/server/services/ReceiptScanService";
 
 export function ReceiptsTab() {
@@ -166,6 +167,11 @@ function ReceiptDetail({ receipt: r, onClose, onEdit }: { receipt: ReceiptView; 
           </p>
         </div>
         <ConvertedNote receipt={r} />
+        {r.lockedBy.length > 0 && event.phase === "COLLECTING" && (r.authorId === me.memberId || me.isOwner) && (
+          <Notice tone="info" title="This receipt can’t be changed">
+            {namesList(r.lockedBy, name)} {r.lockedBy.length === 1 ? "was" : "were"} deactivated and {r.lockedBy.length === 1 ? "has" : "have"} money on it, so it stays as it is
+          </Notice>
+        )}
         {!r.reconciliation.reconciled && (
           <Notice tone="pay" title="This receipt doesn’t add up yet">
             <ul className="list-disc pl-4">

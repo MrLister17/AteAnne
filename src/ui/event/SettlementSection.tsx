@@ -17,7 +17,7 @@ import { currencyInfo, formatMinorNumber, shortDay } from "@/domain/money/Curren
  * vs recipient-confirmed amounts, rejection disputes and reversal.
  */
 export function SettlementSection() {
-  const { view, me, event, shown, moneyAbs, viewRate } = useEvent();
+  const { view, me, event, name, shown, moneyAbs, viewRate } = useEvent();
   const s = view.settlement!;
   const mine = s.positions.find((p) => p.memberId === me.memberId)!;
   const toPay = s.edges.filter((e) => e.from === me.memberId);
@@ -52,15 +52,24 @@ export function SettlementSection() {
 
       {others.length > 0 && (
         <Disclosure summary={`Other payments (${others.length})`} icon="users" className="card px-4 py-0">
-          {others.map((e) => (
-            <Card key={e.id}>
-              <EdgeHeader edge={e} />
-            </Card>
-          ))}
+          {others.map((e) => {
+            const gone = deactivatedIn(view, e);
+            return (
+              <Card key={e.id} className="space-y-2">
+                <EdgeHeader edge={e} />
+                {gone && !e.settled && <p className="text-[14px] text-muted">This can’t be recorded in Hatian, since {name(gone)} was deactivated</p>}
+              </Card>
+            );
+          })}
         </Disclosure>
       )}
     </div>
   );
+}
+
+/** The deactivated person on a transfer, if any: nobody can record its payments in Hatian anymore (D76). */
+function deactivatedIn(view: View, edge: EdgeView): string | null {
+  return [edge.from, edge.to].find((id) => view.members.find((m) => m.id === id)?.active === false) ?? null;
 }
 
 /** One line of status per transfer: "PHP 400.00 received · PHP 298.50 left" (in the settle-up currency). */
@@ -127,12 +136,14 @@ function EdgeHeader({ edge, title }: { edge: EdgeView; title?: string }) {
 }
 
 function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
-  const { view, event, name, money: php, currency } = useEvent();
+  const { view, me, event, name, money: php, currency } = useEvent();
   const [paymentScreen, setPaymentScreen] = useState<"qr" | "report" | null>(null);
   const instr = view.instructions[edge.to];
   const agreedReplacement = edge.dispute?.status === "AWAITING_REPLACEMENT" ? edge.dispute.rejectedReportId : null;
+  // Only the recipient confirms money received, so nothing can be recorded for someone deactivated (D76).
+  const recipientGone = deactivatedIn(view, edge) === edge.to;
   // Paused while a cash payment awaits a decision: the plan may change under it (D64).
-  const canReport = !edge.settled && event.phase === "SETTLING" && !event.cancelled && (!edge.disputed || Boolean(agreedReplacement)) && edge.capacity !== "0" && !view.cash.paused;
+  const canReport = !recipientGone && !edge.settled && event.phase === "SETTLING" && !event.cancelled && (!edge.disputed || Boolean(agreedReplacement)) && edge.capacity !== "0" && !view.cash.paused;
   const sentSome = edge.pending !== "0";
   // Pay in (D58): the receiver's accepted currencies with a rate today. A replacement re-records the same money in its original currency.
   const rejected = agreedReplacement ? edge.reports.find((r) => r.id === agreedReplacement) : undefined;
@@ -148,7 +159,12 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
     <Card className={`space-y-3 scroll-mt-28 ${focused ? "border-violet ring-2 ring-violet-soft" : ""}`}>
       <div id={`transfer-${edge.id}`} />
       <EdgeHeader edge={edge} title={edge.settled ? `Paid ${name(edge.to)} ${php(edge.amount)}` : `Pay ${name(edge.to)} ${php(edge.outstanding)}`} />
-      {!edge.settled && (
+      {recipientGone && !edge.settled && (
+        <Notice tone="warn" title={`${name(edge.to)} was deactivated`}>
+          A payment to them can’t be confirmed in Hatian anymore, so {me.isOwner ? "it stays open on the bill" : "ask the organizer what to do"}
+        </Notice>
+      )}
+      {!edge.settled && !recipientGone && (
         <div className="rounded-xl bg-surface-2 p-3 text-[15px]">
           <p className="font-semibold">How {name(edge.to)} wants to be paid</p>
           {instr ? (
@@ -419,11 +435,17 @@ export function DidntArriveSheet({ reportId, reportVersion, senderId, onClose }:
 }
 
 function ReceiveEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
-  const { name, money: php } = useEvent();
+  const { view, me, name, money: php } = useEvent();
+  const senderGone = deactivatedIn(view, edge) === edge.from;
   return (
     <Card className={`space-y-3 scroll-mt-28 ${focused ? "border-violet ring-2 ring-violet-soft" : ""}`}>
       <div id={`transfer-${edge.id}`} />
       <EdgeHeader edge={edge} title={edge.settled ? `${name(edge.from)} paid you ${php(edge.amount)}` : `${name(edge.from)} pays you ${php(edge.outstanding)}`} />
+      {senderGone && !edge.settled && (
+        <Notice tone="warn" title={`${name(edge.from)} was deactivated`}>
+          They can’t record a payment to you in Hatian anymore, so {me.isOwner ? "it stays open on the bill" : "ask the organizer what to do"}
+        </Notice>
+      )}
       {edge.disputed && edge.dispute && <DisputeCard edge={edge} />}
       <ReportList edge={edge} role="recipient" />
     </Card>

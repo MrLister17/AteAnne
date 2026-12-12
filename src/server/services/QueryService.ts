@@ -75,7 +75,7 @@ export class QueryService {
       return {
         id, actorMemberId, type, createdAt: createdAt.toISOString(),
         onBehalfOf: typeof d.onBehalfOf === "string" ? d.onBehalfOf : null,
-        forMemberId: type === "member.access_reissued" && typeof d.memberId === "string" ? d.memberId : null,
+        forMemberId: (type === "member.access_reissued" || type === "member.deactivated") && typeof d.memberId === "string" ? d.memberId : null,
       };
     });
   }

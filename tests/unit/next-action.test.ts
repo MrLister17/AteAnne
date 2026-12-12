@@ -251,3 +251,39 @@ describe("running event payments (D64)", () => {
     expect(next(input({ cash: [agreed] }), MARK)).toEqual({ kind: "everyoneHere" });
   });
 });
+
+describe("someone deactivated (D76)", () => {
+  const people = (inactive: string) => [MARK, ANA, JUAN].map((id) => ({ id, active: id !== inactive, entryComplete: true }));
+  const note = "Ana → Mark: ₱698.50 can’t be recorded in Hatian because Ana was deactivated";
+  const pay = (over: Partial<NextActionInput> = {}) =>
+    input({ phase: "SETTLING", rosterLocked: true, freezeBlockers: [], transfers: [transfer()], payBlockers: [note], ...over });
+
+  it("nobody is asked to pay someone deactivated, who can never confirm it", () => {
+    const toJuan = transfer({ id: "t2", from: ANA, to: JUAN });
+    const i = pay({ members: people(JUAN), transfers: [toJuan] });
+    expect(new NextActions(i).tasksFor(ANA)).toEqual([]);
+    expect(next(i, ANA)).toEqual({ kind: "waiting", step: "pay", on: [], reasons: [note] });
+  });
+
+  it("money owed by someone deactivated asks nothing and isn't shown as on its way", () => {
+    const i = pay({ members: people(ANA), withPaymentDetails: [] });
+    // No "share how you get paid" just for someone who can't pay in Hatian, and no "Waiting for Ana".
+    expect(new NextActions(i).tasksFor(MARK)).toEqual([]);
+    const n = next(i, MARK);
+    expect(n).toEqual({ kind: "waiting", step: "pay", on: [], reasons: [note] });
+  });
+
+  it("the open transfers explain the wait only when nobody else has something to do", () => {
+    const juanPays = transfer({ id: "t3", from: JUAN, to: MARK });
+    const i = pay({ members: people(ANA), transfers: [transfer(), juanPays] });
+    expect(next(i, MARK)).toMatchObject({ kind: "waiting", on: [{ memberId: JUAN, task: { kind: "pay" } }], reasons: [] });
+    expect(new NextActions(pay({ doneReady: true, transfers: [] })).unattributed()).toEqual([]);
+  });
+
+  it("a receipt that doesn't add up goes to the organizer once its author was deactivated", () => {
+    const broken = receipt({ authorId: ANA, payerId: MARK, reconciled: false, equalSplit: false });
+    const i = input({ members: people(ANA), receipts: [broken] });
+    expect(new NextActions(i).tasksFor(MARK)[0]).toEqual({ kind: "fixReceipt", receiptId: "breakfast", label: "Breakfast", reason: "doesntAddUp" });
+    expect(new NextActions(i).tasksFor(JUAN).some((t) => t.kind === "fixReceipt")).toBe(false);
+  });
+});

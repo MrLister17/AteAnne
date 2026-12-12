@@ -9,6 +9,7 @@ import { CredentialReveal } from "../components/CredentialReveal";
 import { Icon, type IconName } from "../components/Icon";
 import {
   Avatar,
+  Blockers,
   Button,
   Card,
   CopyButton,
@@ -36,6 +37,7 @@ const AUDIT_TEXT: Record<string, string> = {
   "member.admin_removed": "removed an admin",
   "member.recovery_rotated": "rotated their recovery key",
   "member.access_reissued": "reissued access after an identity check",
+  "member.deactivated": "deactivated access",
   "code.rotated": "made a new join code",
   "code.closed": "closed joining",
   "roster.locked": "said everyone’s here (joining closed)",
@@ -86,7 +88,8 @@ type Panel =
   | "reissue"
   | "replacement"
   | "new-key"
-  | "delete";
+  | "delete"
+  | "deactivate";
 
 export function PeopleTab() {
   const router = useRouter();
@@ -108,6 +111,7 @@ export function PeopleTab() {
   const [personId, setPersonId] = useState<string | null>(null);
   const [guestKey, setGuestKey] = useState<string | null>(null);
   const [identityConfirmed, setIdentityConfirmed] = useState(false);
+  const [understood, setUnderstood] = useState(false);
   const [reissuedKey, setReissuedKey] = useState<{
     key: string;
     expiresAt: string;
@@ -138,6 +142,11 @@ export function PeopleTab() {
   const canHelp = Boolean(
     person?.active && person.isGuest && me.canManageGuests,
   );
+  // Someone with money in the event (or past "Everyone's here") is deactivated
+  // instead of removed (D76); the server says who may and what's still waiting.
+  const canDeactivate = Boolean(
+    canManagePerson && person && !canRemove && person.deactivationBlockers,
+  );
   const close = () => {
     navigate(null);
     setEditing(false);
@@ -145,10 +154,11 @@ export function PeopleTab() {
     setNewKey(null);
     setReissuedKey(null);
     setIdentityConfirmed(false);
+    setUnderstood(false);
     setConfirmTitle("");
   };
   const parent =
-    panel === "reissue" || panel === "replacement" || panel === "guest-key"
+    panel === "reissue" || panel === "replacement" || panel === "guest-key" || panel === "deactivate"
       ? "person"
       : panel === "new-key"
         ? "profile"
@@ -161,6 +171,7 @@ export function PeopleTab() {
     setNewKey(null);
     setReissuedKey(null);
     setIdentityConfirmed(false);
+    setUnderstood(false);
     setConfirmTitle("");
   };
   const titles: Record<Panel, string> = {
@@ -176,6 +187,7 @@ export function PeopleTab() {
     replacement: `Replacement key for ${person?.displayName ?? "member"}`,
     "new-key": "New recovery key",
     delete: "Delete event",
+    deactivate: `Deactivate ${person?.displayName ?? "person"}`,
   };
   const showAmount = (memberId: string) => {
     close();
@@ -312,17 +324,24 @@ export function PeopleTab() {
                   {person.displayName}
                 </h3>
                 <p className="text-[14px] text-muted">
-                  {person.isOwner
-                    ? "Organizer"
-                    : person.isAdmin
-                      ? "Admin"
-                      : person.isGuest
-                        ? "Added without a phone"
-                        : "Uses their own phone"}
+                  {!person.active
+                    ? "Inactive"
+                    : person.isOwner
+                      ? "Organizer"
+                      : person.isAdmin
+                        ? "Admin"
+                        : person.isGuest
+                          ? "Added without a phone"
+                          : "Uses their own phone"}
                 </p>
               </div>
             </div>
-            {event.phase === "COLLECTING" && (
+            {!person.active && (
+              <Notice tone="info" title={`${person.displayName} was deactivated`}>
+                They can’t open this event anymore, and their receipts, items and payments stay on the bill
+              </Notice>
+            )}
+            {event.phase === "COLLECTING" && person.active && (
               <Card className="space-y-2 text-[15px]">
                 <p>
                   {person.entryComplete
@@ -461,7 +480,99 @@ export function PeopleTab() {
                 </Button>
               </div>
             )}
+            {canDeactivate && (
+              <div className="space-y-2 border-t border-line pt-4">
+                <Button
+                  full
+                  variant="danger"
+                  icon="lock"
+                  aria-label={`Deactivate ${person.displayName}`}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setUnderstood(false);
+                    navigate("deactivate");
+                  }}
+                >
+                  Deactivate
+                </Button>
+                <p className="text-[14px] text-muted">
+                  Ends their access to this event and keeps their money on the bill
+                </p>
+              </div>
+            )}
           </div>
+        )}
+        {panel === "deactivate" && person && (
+          canDeactivate && person.deactivationBlockers ? (
+            <div className="space-y-4">
+              <Notice tone="pay" title={`${person.displayName} loses access to this event`}>
+                <ul className="list-disc space-y-1 pl-4">
+                  <li>
+                    {person.isGuest
+                      ? "Nobody can act for them or give them a key anymore"
+                      : "Their phone and recovery key stop opening this event"}
+                  </li>
+                  <li>Their receipts, items and payments stay, and deactivating doesn’t change any amount</li>
+                  <li>Receipts they paid for or claimed from can’t be edited or deleted after this</li>
+                  <li>Money they still owe or are owed stays on the bill, but payments with them can’t be recorded in Hatian</li>
+                  <li>This can’t be undone</li>
+                </ul>
+              </Notice>
+              {person.deactivationBlockers.length > 0 ? (
+                <>
+                  <Blockers
+                    items={person.deactivationBlockers}
+                    title={`Before you can deactivate ${person.displayName}`}
+                  />
+                  <p className="text-[14px] text-muted">
+                    Come back once these are done, since deactivating never changes anyone’s amounts
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label className="flex min-h-12 items-center gap-3 text-[15px]">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0"
+                      checked={understood}
+                      onChange={(e) => setUnderstood(e.target.checked)}
+                    />
+                    I understand this can’t be undone
+                  </label>
+                  <Button
+                    full
+                    variant="danger"
+                    icon="lock"
+                    busyLabel="Deactivating…"
+                    disabled={!understood}
+                    onClick={async () => {
+                      const requestGeneration = navigationGeneration.current;
+                      const done = await act(
+                        () =>
+                          api.post<{ phase: string }>(
+                            `/api/events/${event.id}/members/${person.id}/deactivate`,
+                            { confirmed: true },
+                          ),
+                        `${person.displayName} was deactivated`,
+                      );
+                      if (done && requestGeneration === navigationGeneration.current) {
+                        setUnderstood(false);
+                        navigate("person");
+                      }
+                    }}
+                  >
+                    Deactivate {person.displayName}
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : (
+            <Notice tone="warn">
+              {person.active
+                ? `You can’t deactivate ${person.displayName} right now`
+                : `${person.displayName} was deactivated`}
+            </Notice>
+          )
         )}
         {panel === "add" && (
           canAdd ? <AddGuest onAdded={close} /> : <Notice tone="warn">You can’t add anyone right now</Notice>

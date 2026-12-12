@@ -7,7 +7,7 @@ import { GoneError, NotFoundError } from "../http/HttpError";
 import { JoinCodeCodec, SecretGenerator } from "../security/Crypto";
 import { RATE_RULES, RateLimiter } from "../security/RateLimiter";
 import { MAX_MEMBERS } from "../aggregate/EventAggregate";
-import { addGuestSchema, createEventSchema, joinSchema, setAdminSchema, setCurrencySchema, transitionSchema, updateMeSchema } from "../validation";
+import { addGuestSchema, createEventSchema, deactivateMemberSchema, joinSchema, setAdminSchema, setCurrencySchema, transitionSchema, updateMeSchema } from "../validation";
 import { BaseService, Caller } from "./BaseService";
 import { RateService, receiptDay } from "../fx/RateService";
 
@@ -218,7 +218,8 @@ export class EventService extends BaseService {
       agg.guests.assertCanManageGuests(me);
       if (agg.phase === "DONE") throw new ConflictError("event_done", "Done events are read-only");
       const target = agg.member(memberId);
-      if (!target.managed || !target.active) throw new ConflictError("not_guest", `${target.displayName} already uses their own phone`);
+      if (!target.active) throw new ConflictError("member_inactive", `${target.displayName} was deactivated`);
+      if (!target.managed) throw new ConflictError("not_guest", `${target.displayName} already uses their own phone`);
       const key = this.newRecoveryKey();
       await tx.member.update({ where: { id: target.id }, data: { recoveryHash: key.hash, recoveryExpiresAt: key.expiresAt } });
       await this.audit(tx, eventId, me.id, "member.guest_key_issued", { memberId: target.id, displayName: target.displayName });
@@ -248,6 +249,37 @@ export class EventService extends BaseService {
       await tx.member.delete({ where: { id: target.id } });
       await this.bumpFinancial(tx, eventId, true);
       await this.audit(tx, eventId, me.id, "member.removed", { displayName: target.displayName });
+    });
+  }
+
+  /**
+   * End someone's access once they have money in the event (D76, FR-18): the
+   * organizer for anyone, an admin for guests. Their phone, recovery key and
+   * anyone acting for them lose this event at once; every receipt, claim,
+   * payment and statement line of theirs stays and keeps counting, so no total
+   * changes. Refused while something still waits on them (see
+   * DeactivationPolicy). Not undoable; someone never referenced is removed instead.
+   */
+  async deactivateMember(actorId: string, eventId: string, memberId: string, input: z.input<typeof deactivateMemberSchema>): Promise<{ phase: Phase }> {
+    deactivateMemberSchema.parse(input);
+    return this.inEvent(actorId, eventId, async ({ tx, agg, me }) => {
+      const target = agg.member(memberId);
+      const policy = agg.deactivation;
+      policy.assertCanDeactivate(me, target);
+      policy.assertPhase(agg.phase);
+      // Already deactivated (a double tap, or another manager): nothing more to do.
+      if (!target.active) return { phase: agg.phase };
+      const blockers = agg.deactivationBlockers(target.id);
+      if (blockers.length) {
+        throw new ConflictError("deactivation_blocked", `${target.displayName} can’t be deactivated yet`, { blockers });
+      }
+      // The browser link stays so the same phone gets a clear "deactivated" answer
+      // if it tries the join code again; the recovery key stops working at once.
+      await tx.member.update({ where: { id: target.id }, data: { active: false, isAdmin: false, recoveryExpiresAt: new Date() } });
+      await this.bumpFinancial(tx, eventId, true);
+      await this.audit(tx, eventId, me.id, "member.deactivated", { memberId: target.id, displayName: target.displayName, guest: target.managed, wasAdmin: target.isAdmin });
+      // They were the last person the bill waited on: it may freeze now (D49).
+      return { phase: await this.advanceIfReady(tx, eventId) };
     });
   }
 

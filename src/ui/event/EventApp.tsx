@@ -173,7 +173,17 @@ function EventLoader({ eventId }: { eventId: string }) {
         setActingAs(null);
         return false;
       }
-      if (e instanceof ApiError) setError(e);
+      if (e instanceof ApiError) {
+        setError(e);
+        if (e.status === 401 || e.status === 403 || e.status === 404) {
+          // This phone can't open the event anymore (deactivated, removed, or the event was deleted):
+          // say so instead of leaving up a screen where nothing can be saved (D76).
+          shownView.forget();
+          viewLoadedAt = null;
+          setView(null);
+          return false;
+        }
+      }
       // Keep showing what we had, and say so, when the connection or the server is the problem.
       const transient = !(e instanceof ApiError) || e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
       if (viewLoadedAt && transient) {
