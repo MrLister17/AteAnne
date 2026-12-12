@@ -18,9 +18,13 @@ export const RATE_RULES = {
   createPerIp: { name: "create-ip", limit: 30, windowMs: 60 * 60 * 1000 },
   quickSessionsPerIp: { name: "quick-session-ip", limit: 30, windowMs: 60 * 60 * 1000 },
   uploadsPerMember: { name: "upload-member", limit: 20, windowMs: 10 * 60 * 1000 },
+  /** Every QR upload is kept (older versions stay on old reports), so cap storage growth per network too, not only per member of a throwaway event. */
+  uploadsPerIp: { name: "upload-ip", limit: 60, windowMs: 60 * 60 * 1000 },
   /** Each scan is a paid API call: cap per person and per event. */
   scansPerMember: { name: "scan-member", limit: 10, windowMs: 60 * 60 * 1000 },
   scansPerEvent: { name: "scan-event", limit: 40, windowMs: 24 * 60 * 60 * 1000 },
+  /** Per network: making new events must not multiply the paid scan budget. */
+  scansPerIp: { name: "scan-ip", limit: 40, windowMs: 60 * 60 * 1000 },
 } satisfies Record<string, RateRule>;
 
 /**
@@ -30,19 +34,27 @@ export const RATE_RULES = {
  * connection, and inside a transaction they would hold a second connection
  * while the event row is locked (S9.4c).
  */
+/**
+ * Test and demo switch. Never honoured on a Vercel production deployment, so
+ * a stray environment variable can't open every limit (like RECEIPT_SCAN_FAKE).
+ */
+export function rateLimitsDisabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.RATE_LIMIT_DISABLED === "1" && env.VERCEL_ENV !== "production";
+}
+
 export class RateLimiter {
   constructor(private readonly db: Db) {}
 
   /** Count one hit and throw 429 when the window is exhausted. */
   async hit(rule: RateRule, subject: string): Promise<void> {
-    if (process.env.RATE_LIMIT_DISABLED === "1") return;
+    if (rateLimitsDisabled()) return;
     const { allowed, windowStart } = await this.consume(rule, subject);
     if (!allowed) throw new RateLimitedError(secondsLeft(rule, windowStart));
   }
 
   /** Throw 429 if already exhausted, without counting. */
   async check(rule: RateRule, subject: string): Promise<void> {
-    if (process.env.RATE_LIMIT_DISABLED === "1") return;
+    if (rateLimitsDisabled()) return;
     const key = `${rule.name}:${subject}`;
     const bucket = await this.db.rateLimitBucket.findUnique({ where: { key } });
     if (bucket && Date.now() - bucket.windowStart.getTime() < rule.windowMs && bucket.count >= rule.limit) {
