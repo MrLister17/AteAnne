@@ -12,9 +12,17 @@ export interface RateRule {
 export const RATE_RULES = {
   joinsPerEvent: { name: "join-event", limit: 60, windowMs: 60 * 60 * 1000 },
   failedCodePerIp: { name: "join-fail-ip", limit: 20, windowMs: 10 * 60 * 1000 },
+  /**
+   * Every join attempt, counted atomically before the code is looked at. The
+   * failure counters above are checked first and counted after, so a burst of
+   * parallel guesses could all pass the check; this one can't be raced.
+   */
+  joinAttemptsPerIp: { name: "join-try-ip", limit: 40, windowMs: 10 * 60 * 1000 },
   /** Receipt saves, claims and payment reports, per real person per event (D57): an organizer acting for guests shares one budget. */
   financialSavesPerPerson: { name: "fin-person", limit: 30, windowMs: 60 * 1000 },
   recoveryPerIp: { name: "recover-ip", limit: 20, windowMs: 10 * 60 * 1000 },
+  /** Every recovery attempt, counted atomically first (see joinAttemptsPerIp). */
+  recoveryAttemptsPerIp: { name: "recover-try-ip", limit: 40, windowMs: 10 * 60 * 1000 },
   createPerIp: { name: "create-ip", limit: 30, windowMs: 60 * 60 * 1000 },
   quickSessionsPerIp: { name: "quick-session-ip", limit: 30, windowMs: 60 * 60 * 1000 },
   uploadsPerMember: { name: "upload-member", limit: 20, windowMs: 10 * 60 * 1000 },
