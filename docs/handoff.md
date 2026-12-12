@@ -12,6 +12,26 @@ _Last updated: 2026-12-13 Manila (D75)_
 - If the Content-Security-Policy moves to nonces or hashes (backlog item "Stricter Content Security Policy"), add the theme script's `sha256` hash to `script-src`; the CSP test in `tests/unit/theme.test.ts` prints the exact value. A hash also works on statically rendered pages such as the start screen, where a per-request nonce can't be added.
 - Not checked from this session: iOS Safari and Android Chrome on real phones (the browser bar colour in particular), and `global-error.tsx` when it is rendered on the server, where a chosen theme may show only after the page loads.
 
+## Reason sheets (D72g)
+
+- Bill correction keeps the original financial version. Both ordinary and cash payment reversals keep their original IDs. If a version changes, reopen the sheet only after checking the updated bill. See the [session note](handoff/2026-12-13-chatgpt.md) for outstanding decisions.
+
+## Quick Split retry (D72f)
+
+- A saved split is never duplicated to get another key. If a key’s reply is lost, stay in the original browser until the replacement is saved. No automatic retries of key rotation, schema changes or persistent plaintext keys.
+
+## Return wording (D72e)
+
+- “Give back” is a display hint on an existing transfer, not a different payment type. Wait for confirmation before following up on a partial return. Keep the original payment history and verify the language with a group.
+
+## Denied refresh (D72d)
+
+- Opening an event, losing access, then refreshing must not leave its balances visible. A transient error can still show the previous authorized view with a warning. This is not a promise of instant revocation while the phone is offline.
+
+## Actor write budget (D72c)
+
+- `route.ts` counts actor-bound mutations once. Keep admission outside transactions. Anonymous join and recovery guesses still use their IP budgets before creating an identity. Observe real 429s before tuning limits.
+
 ## People → Activity (D72b)
 
 - Open the sheet to fetch the latest 40 changes. Reload any tab open since before #9 to see the separate list.

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "../api";
+import { ReasonAction } from "./ReasonAction";
 import { Icon } from "../components/Icon";
 import { ActionError, Badge, Button, Card, Disclosure, Field, MoneyInput, Notice, Sheet } from "../components/ui";
 import { money, timeAgo, toMinor } from "../format";
@@ -169,7 +170,6 @@ function CashDetails({ report: c }: { report: CashView }) {
 /** One line of history, with the actual sender and recipient. The recipient can undo a mistaken confirmation once. */
 function CashRow({ report: c }: { report: CashView }) {
   const { me, name, event, currency } = useEvent();
-  const act = useAction();
   const status = c.reversal ? <Badge tone="warn">Undone</Badge> : c.status === "VERIFIED" ? <Badge tone="receive">✓ Confirmed</Badge> : c.status === "REPORTED" ? <Badge tone="warn">Waiting</Badge> : c.status === "REJECTED" ? <Badge tone="pay">Didn’t arrive</Badge> : <Badge>Cancelled</Badge>;
   const canUndo = c.to === me.memberId && c.status === "VERIFIED" && !c.reversal && event.phase !== "DONE" && !event.cancelled;
   return (
@@ -184,18 +184,14 @@ function CashRow({ report: c }: { report: CashView }) {
       {c.rejectReason && <p className="mt-1 text-[14px] text-pay">What happened: {c.rejectReason}</p>}
       {c.reversal && <p className="mt-1 text-[14px] text-warn">Undone by {name(c.to)}: {c.reversal.reason}</p>}
       {canUndo && (
-        <Button
-          variant="tonal"
-          className="mt-2"
-          busyLabel="Saving…"
-          onClick={() => {
-            const reason = prompt("Undo this confirmation? It fixes a mistake in the record and isn’t a refund (record money given back as a payment the other way)\n\nReason:");
-            if (!reason || reason.trim().length < 3) return;
-            return act(() => api.post(`/api/cash-payments/${c.id}/reverse`, { reason: reason.trim() }), "Undone, balances updated");
-          }}
-        >
-          Undo confirmation
-        </Button>
+        <ReasonAction
+          label="Undo confirmation"
+          title="Undo confirmation"
+          warning="Undoing this confirmation corrects the record without refunding money, so record any money you give back as a separate payment"
+          confirm="Undo confirmation"
+          success="Undone, balances updated"
+          save={(reason) => api.post(`/api/cash-payments/${c.id}/reverse`, { reason })}
+        />
       )}
     </li>
   );

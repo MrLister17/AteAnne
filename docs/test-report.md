@@ -17,6 +17,36 @@ Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), Next 16.4.6, Rea
 | Built output, by hand | The theme script is in `<head>` after the stylesheet and before `<body>`. The built CSS has the light tokens, then the phone-dark rule (skipped with `data-theme="light"`), then the `data-theme="dark"` rule, with the same dark values as before |
 | The tests catch a broken script | Changing the script to add its meta last instead of first made 3 theme unit tests fail; then restored |
 
+## Correction and reversal sheets, F6 (2026-12-13 Manila)
+
+- The two phone projects exercised Escape and restored focus, no write on cancel, short reason validation, a 409 with the draft intact and a successful retry on a synthetic bill.
+- Undid a PHP 10.00 return confirmation and checked PHP 50.00 was again outstanding. Undid Tess’s THB 5,000.00 handoff and compared the original shares, remaining balances and transfer amounts with the new settlement. The sender could not undo the recipient’s confirmation.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 browser tests passed. Real phones, physical payment transfers and private production records were not tested.
+
+## Recovering a retried Quick Split (2026-12-13 Manila)
+
+- With synthetic events, dropped the successful save reply and the first confirmed replacement reply. Verified a single split, no key on replay, no rotation on cancel, no old-key advice after an uncertain response and a 409 before a fresh confirmation. The new key recovered the original member from a second browser.
+- Two replacements with the same version tag race under the event lock. Only one succeeds and a delayed attempt cannot supersede it. No live key or user data was used.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 Chromium tests at both phone sizes passed.
+
+## Giving money back, F8 (2026-12-13 Manila)
+
+- The correction browser test starts with a confirmed PHP 50.00, corrects the dinner, checks “Give back” on Home and Pay and verifies that the original payment is still in history. A PHP 10.00 pending return hides the QR action and shows the sent amount. After confirmation the app shows only PHP 40.00 left.
+- Pure tests cover direct returns, cash and routed transfers, previous returns, mixed debt and the pause while cash is unresolved. Synthetic data only, not a pilot user study.
+- Reference, lint, types, 378 unit tests, 139 integration tests, production build and 105 Chromium tests at both phone sizes passed.
+
+## Denied refresh (2026-12-13 Manila)
+
+- Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
+- iPhone 15 and Android 360 px checks cover that real local 401 and intercepted 403/404 responses, including restoring an identical answer after access returns. Offline and server-error cases still pass.
+- With #9, #11 and Claude’s #10: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 105 Chromium tests passed. No production session or record was touched.
+
+## Actor write budget, F4 (2026-12-13 Manila)
+
+- Local production build with limits on: one synthetic user created an event, then edited their name 121 times. Before: 121 successful edits in 1.7 s. After: 119 successful edits and two 429s, with the event still readable. No live writes.
+- Integration cases cover concurrent requests at the threshold, guest and session sharing, separate people, reset, Retry-After, read availability and one charge per request.
+- Reference, lint, types, 376 unit and 139 integration tests, the production build and 95 Chromium cases (iPhone 15 and 360 px Android) passed. An earlier Android polling assertion timed out on the original base with rate limits disabled; all 93 browser cases passed unchanged on a full rerun.
+
 ## On-demand Activity, F2b (2026-12-13 Manila)
 
 - Node 22.24, PostgreSQL 16.16, local production build, synthetic data. Reference, lint and typecheck passed. 376 unit tests, 137 integration tests, the production build and 95 Chromium browser cases (iPhone 15 emulation and 360 px Android) passed.

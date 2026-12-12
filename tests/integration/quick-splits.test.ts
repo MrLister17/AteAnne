@@ -38,6 +38,31 @@ describe("quick splits", () => {
     expect(await db.receipt.count({ where: { eventId: saved.eventId } })).toBe(0);
   });
 
+  it("does not let a delayed replacement override the key shown after a retry", async () => {
+    const actor = await newActor(app);
+    const payload = {
+      ...expense(), title: "Lunch", displayName: "Sam", guestNames: ["Anne"],
+      payerIndex: 0, participantIndexes: [0, 1], idempotencyKey: "quick-recovery-001",
+    };
+    const event = await app.receipts.createQuickEvent(app.events, actor, payload);
+    const replay = await app.receipts.createQuickEvent(app.events, actor, payload);
+    const version = replay.recoveryVersion;
+    expect(version).toMatch(/^[a-f0-9]{64}$/);
+    const member = await db.member.findUniqueOrThrow({ where: { id: event.memberId } });
+    expect(version).not.toBe(member.recoveryHash);
+    const rotate = () => app.recovery.rotate(actor, event.eventId, version);
+    const results = await Promise.allSettled([rotate(), rotate()]);
+    const winner = results.find((r) => r.status === "fulfilled")!;
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((r) => r.status === "rejected")?.reason).toMatchObject({ code: "recovery_changed" });
+    await expect(rotate()).rejects.toMatchObject({ code: "recovery_changed" });
+    const next = await app.receipts.createQuickEvent(app.events, actor, payload);
+    expect(next.recoveryVersion).not.toBe(version);
+    expect(next.recoveryKey).toBeNull();
+    const other = await newActor(app);
+    await expect(app.recovery.redeem(other, { key: winner.value.recoveryKey }, "local")).resolves.toMatchObject({ memberId: event.memberId });
+  });
+
   it("keeps late joins outside a selected split and uses the same exact rounding when the receipt freezes", async () => {
     const e = await eventWith(app, ["Mark", "Anne", "Ben"]);
     const participants = Object.values(e.people).map((p) => p.memberId);

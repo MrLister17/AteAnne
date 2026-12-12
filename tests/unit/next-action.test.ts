@@ -234,6 +234,12 @@ describe("wire format", () => {
 describe("running event payments (D64)", () => {
   const cash = (over: Partial<NonNullable<NextActionInput["cash"]>[number]> = {}) => ({ id: "c1", from: ANA, to: MARK, amount: 200_000n, paid: null, status: "REPORTED" as const, version: 1, dispute: null, ...over });
 
+  it("never asks for a return while cash could replace the plan", () => {
+    const revised = input({ phase: "SETTLING", receipts: [], transfers: [transfer({ returning: true })] });
+    expect(next(revised, ANA)).toMatchObject({ kind: "pay", returning: true });
+    expect(next({ ...revised, cash: [cash()] }, ANA)).toMatchObject({ kind: "waiting" });
+  });
+
   it("the recipient confirms cash before anything else, in Add & claim and in Pay", () => {
     expect(next(input({ cash: [cash()] }), MARK)).toEqual({ kind: "confirmCash", reportId: "c1", reportVersion: 1, fromId: ANA, amount: 200_000n });
     const pay = input({ phase: "SETTLING", receipts: [], transfers: [transfer()], cash: [cash()] });
