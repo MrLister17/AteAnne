@@ -6,6 +6,7 @@
  * Synthetic data; iPhone 15 and 360px.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import type { EventView } from "@/server/readmodels/EventViewBuilder";
 
 const origin = "http://localhost:3100";
 
@@ -99,6 +100,8 @@ test("cash before any receipt becomes credit, and cash during Pay updates the pl
   await tab(samPage, "Pay");
   await expect(samPage.getByText("Tess pays you THB 265.52")).toBeVisible();
 
+  const view = async (): Promise<EventView> => (await maya.request.get(`/api/events/${eventId}`)).json();
+  const before = (await view()).settlement!;
   // ---------------------------------------------------------------- during Pay, Tess hands Maya THB 5,000.00, more than her transfer
   await call(tess, "post", `/api/events/${eventId}/cash-payments`, { recipientMemberId: created.memberId, amount: "500000", idempotencyKey: `e2e-cash-${testInfo.project.name}-${Date.now()}` });
   await mayaPage.reload();
@@ -112,8 +115,29 @@ test("cash before any receipt becomes credit, and cash during Pay updates the pl
   await expect(mayaPage.getByText("Pay Tess THB 380.92")).toBeVisible();
   await noSidewaysScroll(mayaPage);
   await mayaPage.screenshot({ path: `test-results/screens/d64-pay-replanned-${testInfo.project.name}.png`, animations: "disabled" });
-  void samJoin;
-  void tessJoin;
+  const paid = (await view()).settlement!;
+  const tessPage = await tess.newPage();
+  await tessPage.goto(`/e/${eventId}`);
+  await tab(tessPage, "Pay");
+  const tessRow = tessPage.getByTestId("cash-row").filter({ hasText: "Tess" });
+  await expect(tessRow).toHaveCount(1);
+  await expect(tessRow.getByText("Undo confirmation")).toHaveCount(0);
+  const cash = mayaPage.getByTestId("cash-payments").locator("xpath=..");
+  await cash.locator("summary").filter({ hasText: "See payments" }).click();
+  const row = cash.getByTestId("cash-row").filter({ hasText: "Tess" });
+  await row.getByRole("button", { name: "Undo confirmation" }).click();
+  const undo = mayaPage.getByRole("dialog", { name: "Undo confirmation" });
+  await expect(undo.getByLabel("Reason")).toHaveAttribute("maxlength", "200");
+  await undo.getByLabel("Reason").fill("Wrong envelope");
+  await noSidewaysScroll(mayaPage);
+  await undo.getByRole("button", { name: "Undo confirmation" }).click();
+  await expect(undo).toBeHidden();
+  const after = await view();
+  expect(after.cash.reports.find((r) => r.from === tessJoin.memberId)?.reversal?.reason).toBe("Wrong envelope");
+  expect(after.cash.reports.find((r) => r.from === samJoin.memberId)?.reversal).toBeNull();
+  expect(after.settlement!.snapshotId).not.toBe(paid.snapshotId);
+  expect(after.settlement!.positions).toEqual(expect.arrayContaining(before.positions));
+  expect(after.settlement!.edges).toEqual(expect.arrayContaining(before.edges.map(({ from, to, amount }) => expect.objectContaining({ from, to, amount }))));
 
   await maya.close();
   await sam.close();

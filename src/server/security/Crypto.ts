@@ -15,6 +15,11 @@ export class SecretGenerator {
     return createHash("sha256").update(value, "utf8").digest("hex");
   }
 
+  /** Non-secret compare-and-swap tag. Never return the stored verifier or raw key. */
+  recoveryVersion(storedHash: string): string {
+    return this.sha256("recovery-version:" + storedHash);
+  }
+
   safeEqual(a: string, b: string): boolean {
     const x = Buffer.from(a);
     const y = Buffer.from(b);

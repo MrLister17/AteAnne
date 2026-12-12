@@ -1,5 +1,29 @@
 # Test report
 
+## Correction and reversal sheets, F6 (2026-12-13 Manila)
+
+- The two phone projects exercised Escape and restored focus, no write on cancel, short reason validation, a 409 with the draft intact and a successful retry on a synthetic bill.
+- Undid a PHP 10.00 return confirmation and checked PHP 50.00 was again outstanding. Undid Tess’s THB 5,000.00 handoff and compared the original shares, remaining balances and transfer amounts with the new settlement. The sender could not undo the recipient’s confirmation.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 browser tests passed. Real phones, physical payment transfers and private production records were not tested.
+
+## Recovering a retried Quick Split (2026-12-13 Manila)
+
+- With synthetic events, dropped the successful save reply and the first confirmed replacement reply. Verified a single split, no key on replay, no rotation on cancel, no old-key advice after an uncertain response and a 409 before a fresh confirmation. The new key recovered the original member from a second browser.
+- Two replacements with the same version tag race under the event lock. Only one succeeds and a delayed attempt cannot supersede it. No live key or user data was used.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 Chromium tests at both phone sizes passed.
+
+## Giving money back, F8 (2026-12-13 Manila)
+
+- The correction browser test starts with a confirmed PHP 50.00, corrects the dinner, checks “Give back” on Home and Pay and verifies that the original payment is still in history. A PHP 10.00 pending return hides the QR action and shows the sent amount. After confirmation the app shows only PHP 40.00 left.
+- Pure tests cover direct returns, cash and routed transfers, previous returns, mixed debt and the pause while cash is unresolved. Synthetic data only, not a pilot user study.
+- Reference, lint, types, 378 unit tests, 139 integration tests, production build and 105 Chromium tests at both phone sizes passed.
+
+## Denied refresh (2026-12-13 Manila)
+
+- Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
+- iPhone 15 and Android 360 px checks cover that real local 401 and intercepted 403/404 responses, including restoring an identical answer after access returns. Offline and server-error cases still pass.
+- With #9, #11 and Claude’s #10: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 105 Chromium tests passed. No production session or record was touched.
+
 ## Actor write budget, F4 (2026-12-13 Manila)
 
 - Local production build with limits on: one synthetic user created an event, then edited their name 121 times. Before: 121 successful edits in 1.7 s. After: 119 successful edits and two 429s, with the event still readable. No live writes.

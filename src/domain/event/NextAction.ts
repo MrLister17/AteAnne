@@ -36,6 +36,7 @@ export interface NextActionInput {
     from: string;
     to: string;
     amount: bigint;
+    returning?: boolean;
     verified: bigint;
     pending: bigint;
     capacity: bigint;
@@ -76,7 +77,7 @@ export type Task =
   | { kind: "shareDetails" }
   | { kind: "confirmCash"; reportId: string; reportVersion: number; fromId: string; amount: bigint; paid?: { currency: string; amount: bigint } | null }
   | { kind: "sortOutCash"; reportId: string; disputeId: string; disputeVersion: number; withId: string; amount: bigint; recordAgain: boolean }
-  | { kind: "pay"; transferId: string; toId: string; amount: bigint; received: bigint };
+  | { kind: "pay"; transferId: string; toId: string; amount: bigint; received: bigint; returning?: boolean };
 
 export interface Waiting {
   kind: "waiting";
@@ -247,8 +248,10 @@ export class NextActions {
     }
     if (!f.withPaymentDetails.includes(memberId) && f.transfers.some((t) => t.to === memberId && !t.settled)) out.push({ kind: "shareDetails" });
     for (const t of f.transfers) {
+      // A pending cash decision could replace the plan; don't direct a return yet.
+      if (t.returning && f.cash?.length) continue;
       // A pending report may already be real money on its way: never ask for a second transfer while it waits.
-      if (t.from === memberId && !t.settled && !t.disputed && t.pending === 0n && t.capacity > 0n) out.push({ kind: "pay", transferId: t.id, toId: t.to, amount: t.capacity, received: t.verified });
+      if (t.from === memberId && !t.settled && !t.disputed && t.pending === 0n && t.capacity > 0n) out.push({ kind: "pay", transferId: t.id, toId: t.to, amount: t.capacity, received: t.verified, ...(t.returning ? { returning: true } : {}) });
     }
     return out;
   }
