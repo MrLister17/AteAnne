@@ -9,6 +9,7 @@ import { Icon } from "@/ui/components/Icon";
 import { InstallPrompt } from "@/ui/pwa/InstallPrompt";
 import { HomeDashboard } from "@/ui/home/HomeDashboard";
 import { TutorialButton } from "@/ui/tutorial/TutorialProvider";
+import { AppearancePicker } from "@/ui/theme/Appearance";
 import { timeAgo } from "@/ui/format";
 import { PHASE_LABEL, type Phase } from "@/domain/event/PhaseMachine";
 import { isInstalledApp } from "@/ui/recovery";
@@ -183,6 +184,9 @@ export default function Home() {
       <div className="mt-6">
         <InstallPrompt quiet existingEvents={returning} />
       </div>
+
+      {/* Match my phone, Light or Dark (D75): a setting for this phone, so it sits at the bottom, out of the way of splitting. */}
+      <AppearancePicker className="mt-6" />
 
       <p className="mt-6 text-center text-[13px] text-muted">Money moves outside the app, with no bank logins or payment processing</p>
     </PageShell>
