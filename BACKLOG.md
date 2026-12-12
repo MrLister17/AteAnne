@@ -1,0 +1,36 @@
+# Backlog
+
+Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENTS.md)). Older planning lives in [docs/implementation-plan.md](docs/implementation-plan.md); the `F` numbers come from there.
+
+## In progress
+
+- **F2b Lazy Activity:** load the event's Activity list only when People → Activity opens, not with every refresh. [claimed: chatgpt, 2026-12-13] in #9.
+- **F2a Lighter event-screen refreshes:** answer unchanged event views with 304. [claimed: claude, 2026-12-12] in #7. ChatGPT also opened #6 for the same item, so keep one of them.
+- **Accessibility check on every main screen:** automated WCAG 2.2 AA check (axe) in the browser tests, and fix what it finds. [claimed: claude, 2026-12-12]
+
+## Ready to take
+
+- **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
+- **F4 Coarse write limit:** a per-actor write limit across all write routes.
+- **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
+- **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
+- **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
+- **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
+- **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
+- **Quick split recovery key after an automatic retry:** today the person is told to make a new key in People. Any fix must never leave someone holding a key that no longer works.
+- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history.
+- **Delete an event after payments** once every member approves.
+- **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
+- **Several funders on one receipt** and pooled advances.
+- **iOS splash screens** (`apple-touch-startup-image`) per device size.
+
+## Waiting on pilot data
+
+- **Per-IP limits:** people on the same mobile carrier can share an address; watch for 429 answers in the pilot before changing limits.
+
+## Owner choices (ask Yvan first)
+
+- **Database plan:** whether to move to a paid plan or bigger compute as traffic grows, and `DATABASE_POOL_MAX` on Vercel.
+- **Prisma `relationJoins` preview:** keep it, or remove it from `prisma/schema.prisma` (one line).
+- **Object storage** for private files (an S3-compatible bucket costs money).
+- **Web push notifications** need a push service and people's opt-in.

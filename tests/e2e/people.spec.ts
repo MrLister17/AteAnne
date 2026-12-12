@@ -221,7 +221,8 @@ test("a late recovery-key response does not reopen a closed People sheet", async
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(memberRow).toBeFocused();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    const reloaded = page.waitForResponse((response) => new URL(response.url()).pathname === eventPath && response.request().method() === "GET" && response.ok());
+    // 304 counts as answered too (D73): a refresh while the response was held may already have brought the change.
+    const reloaded = page.waitForResponse((response) => new URL(response.url()).pathname === eventPath && response.request().method() === "GET" && (response.ok() || response.status() === 304));
     releaseResponse();
     await (await reloaded).finished();
     // Let React commit the response continuation before checking the final UI.

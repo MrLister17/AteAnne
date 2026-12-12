@@ -35,9 +35,44 @@ export interface RouteContext<P> {
 
 type Handler<P> = (ctx: RouteContext<P>) => Promise<unknown>;
 
+export interface RouteOptions {
+  /**
+   * Conditional GET (D73). The 200 answer carries a strong ETag of this
+   * caller's own body, and a request whose If-None-Match already names it
+   * gets 304 with no body (same ETag and private no-store headers), so a
+   * refresh that brings nothing new costs a few bytes instead of the whole
+   * body. Only for GET handlers that return plain data, never a Response.
+   * Errors are never conditional.
+   */
+  etag?: boolean;
+}
+
 /** Serialise bigint as decimal strings (never lossy numbers). */
 function serialize(value: unknown): string {
   return JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+}
+
+/**
+ * Strong validator for one JSON body (D73): the quoted base64url SHA-256 of
+ * the exact text sent. `scope` (who the body was built for: the signed-in
+ * actor and the guest they act for) is hashed in too, so two people never get
+ * the same tag, even for bodies that happen to match.
+ */
+export function entityTag(body: string, scope = ""): string {
+  return `"${createHash("sha256").update(scope).update("\n").update(body).digest("base64url")}"`;
+}
+
+/**
+ * If-None-Match (RFC 9110 §13.1.2) is "*" or a list of entity tags, compared
+ * weakly: a W/ prefix on either side is ignored. True when the client's copy
+ * is still the current one, so the answer can be 304 with no body.
+ */
+export function ifNoneMatchHits(header: string | null, tag: string): boolean {
+  if (!header) return false;
+  if (header.trim() === "*") return true;
+  const opaque = tag.replace(/^W\//, "");
+  for (const m of header.matchAll(/(?:W\/)?("[^"]*")/g)) if (m[1] === opaque) return true;
+  return false;
 }
 
 export function privateHeaders(headers: Headers) {
@@ -126,8 +161,9 @@ export async function readBodyLimited(req: Request, maxBytes: number, tooLarge: 
  * Wrap a route handler: origin/CSRF check, session resolution, size-limited
  * JSON parsing, domain-error → HTTP mapping, no-store private caching and a
  * safe request ID on unexpected errors. Logs never include bodies or secrets.
+ * `options.etag` turns on conditional GET for that one route (D73).
  */
-export function route<P = Record<string, string>>(handler: Handler<P>) {
+export function route<P = Record<string, string>>(handler: Handler<P>, options: RouteOptions = {}) {
   return async (req: NextRequest, segment: { params: Promise<P> }) => {
     const requestId = randomUUID();
     let newSession: { token: string; expiresAt: Date } | null = null;
@@ -195,7 +231,15 @@ export function route<P = Record<string, string>>(handler: Handler<P>) {
         },
       };
       const result = await handler(ctx);
-      const res = result instanceof Response ? (result as NextResponse) : new NextResponse(serialize(result ?? { ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+      let res: NextResponse;
+      if (result instanceof Response) res = result as NextResponse;
+      else {
+        const body = serialize(result ?? { ok: true });
+        // Hashed from this caller's own body after the handler ran, so it can never vouch for anyone else's copy.
+        const tag = options.etag && (req.method === "GET" || req.method === "HEAD") ? entityTag(body, `${actorCache ?? ""} ${actAs ?? ""}`) : null;
+        if (tag && ifNoneMatchHits(req.headers.get("if-none-match"), tag)) res = new NextResponse(null, { status: 304, headers: { etag: tag } });
+        else res = new NextResponse(body, { status: 200, headers: { "content-type": "application/json", ...(tag ? { etag: tag } : {}) } });
+      }
       privateHeaders(res.headers);
       if (newSession) setSessionCookie(res, newSession);
       return res;

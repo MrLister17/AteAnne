@@ -8,6 +8,18 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ---
 
+## Unreleased
+
+### Event screen refresh skips unchanged views (2026-12-12 Manila) · branch `improve/event-view-etag`
+
+Decision **D73**. No migration, money-rule or UI copy change.
+
+- **An unchanged refresh sends no body.** `GET /api/events/:eventId`, which every open event screen asks for about every 15 s, now carries a strong `ETag`. The screen sends it back in `If-None-Match`, and when nothing changed the server answers `304` with no body, so the phone skips downloading, parsing and re-rendering the view. A six-person dinner with six receipts is about 30 KB of JSON before compression on every refresh; unchanged, it is now headers only.
+- **One person's copy never vouches for another's.** The tag is a SHA-256 of the caller's own finished body, mixed with who is signed in and which guest they act for, and it is made only after the usual access checks. The phone keeps copies per acting-as person and URL. Errors are never conditional, and `Cache-Control: private, no-store` is unchanged, so no shared cache keeps the view.
+- **The server still builds the view.** A cheaper version check that skips loading the event was considered and left out (see D73): the view also changes with exchange rates, the date and writes that don't touch the event row, and a stale screen is worse than extra load.
+- **Other routes can opt in.** `route(handler, { etag: true })` in `src/server/http/route.ts`, read on the phone with `api.getIfChanged`. Only the event view uses it so far.
+- **Checks.** Reference, lint, typecheck, 376 unit, 135 integration, build and 93 browser tests passed locally. See [test report](docs/test-report.md).
+
 ## Ready for many people at once (2026-12-12 Manila) · merged to `main` and deployed
 
 Decision **D72**. Version 0.11.0. Built by a review team (reliability, security, design, tests, client resilience) and combined in one pull request.
