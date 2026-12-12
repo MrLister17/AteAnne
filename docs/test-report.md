@@ -1,5 +1,22 @@
 # Test report
 
+## Appearance (Match my phone, Light or Dark), D75 (2026-12-13 Manila)
+
+Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), Next 16.4.6, React 19.3.1, Chromium through Playwright 1.63.0, branch `claude/theme-colour`. No production data was touched.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:reference` | Passed |
+| `npm run lint` | No errors (one warning, in a local-only Playwright config that isn't committed) |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 28 files, 400 passed (376 before, plus 24 in `theme.test.ts`) |
+| `npm run test:integration` | 23 files, 135 passed |
+| `npm run build` | Passed |
+| Browser tests, local Chromium on port 3100 | `theme`, `layout` and `home` together 29 passed (the 3 new `theme.spec.ts` tests on the iPhone project, `layout` and `home` on iPhone and 360px Android). `screens` (review screenshots, desktop light and dark, phone dark) 1 passed. The full suite was not run |
+| Accessibility, by hand | axe-core 4.14.0 (already installed as a dependency of a dependency) on the start screen at 360px, WCAG 2.0, 2.1 and 2.2 A and AA rules, on a light and a dark phone with each of Match my phone, Light and Dark: no violations in any of the 6. A temporary local spec, not committed; `tests/e2e/accessibility.spec.ts` wasn't in this tree |
+| Built output, by hand | The theme script is in `<head>` after the stylesheet and before `<body>`. The built CSS has the light tokens, then the phone-dark rule (skipped with `data-theme="light"`), then the `data-theme="dark"` rule, with the same dark values as before |
+| The tests catch a broken script | Changing the script to add its meta last instead of first made 3 theme unit tests fail; then restored |
+
 ## Correction and reversal sheets, F6 (2026-12-13 Manila)
 
 - The two phone projects exercised Escape and restored focus, no write on cancel, short reason validation, a 409 with the draft intact and a successful retry on a synthetic bill.

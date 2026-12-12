@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Dark mode (D75): when the phone is dark, unless Light was chosen in
+   Appearance, or whenever Dark was chosen (data-theme on <html>). Tailwind
+   expands it into both rules, so the dark tokens are written once, and any
+   `dark:` utility follows the same choice. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:not(:where([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+}
+
 /* ------------------------------------------------------------------
    Hatian design tokens — warm off-white with restrained violet/coral.
    Mobile-first (360–430px), iPhone safe areas, light + dark.
@@ -36,11 +51,9 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: 64px;
   color-scheme: light;
-}
 
-/* Dark tokens: one list, used by the system setting and by an explicit data-theme="dark" (keep both in step). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  /* The one dark token list (see the dark variant above). --bg is also the browser bar colour (src/ui/theme/theme.ts). */
+  @variant dark {
     --bg: #15121b;
     --surface: #201c28;
     --surface-2: #2a2534;
@@ -68,34 +81,6 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
     color-scheme: dark;
   }
-}
-:root[data-theme="dark"] {
-  --bg: #15121b;
-  --surface: #201c28;
-  --surface-2: #2a2534;
-  --ink: #f3eef7;
-  --muted: #aaa2b5;
-  --line: #362f41;
-  --line-strong: #4a4159;
-  --field-line: #7a6f8c;
-  --violet: #a594ff;
-  --violet-ink: #15121b;
-  --violet-soft: #2c2547;
-  --coral: #ff8e77;
-  --coral-ink: #ff8e77;
-  --on-coral: #15121b;
-  --coral-soft: #3a2420;
-  --receive: #62d69c;
-  --receive-ink: #0f2219;
-  --receive-soft: #183224;
-  --pay: #ff8a80;
-  --pay-ink: #1f0f0e;
-  --pay-soft: #3a1d1b;
-  --warn: #ffd27a;
-  --warn-soft: #3a2f16;
-  --focus: #c3b8ff;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
-  color-scheme: dark;
 }
 
 @theme inline {
@@ -377,6 +362,40 @@ button {
   background: var(--violet);
   color: var(--violet-ink);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+/* Radio version (SegmentedChoice): each option is a label filled by its own
+   invisible native radio, so the whole option is the tap target and the focus ring. */
+.segmented > label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--muted);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.segmented > label > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+.segmented > label:has(> input:checked) {
+  background: var(--violet);
+  color: var(--violet-ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.segmented > label:not(:has(> input:checked)):active {
+  background: var(--surface);
 }
 /* Round − / + stepper buttons. */
 .stepper-btn {

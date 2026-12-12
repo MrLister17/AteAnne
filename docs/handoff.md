@@ -1,6 +1,16 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72g)_
+_Last updated: 2026-12-13 Manila (D75)_
+
+## Appearance: Match my phone, Light or Dark (D75, unreleased)
+
+- The picker is at the bottom of the start screen (`src/app/page.tsx`), built from the new `SegmentedChoice` radio group in `src/ui/components/ui.tsx`. Reuse it for any other one-of-a-few choice; keep `.segmented > button[aria-pressed]` for on/off pairs.
+- `src/ui/theme/theme.ts` holds the pure logic (no React, so the server layout imports it): the storage key `ateanne:theme`, `applyThemeChoice`, and `THEME_SCRIPT`, the inline `<head>` script. If you change one of the last two, change the other: `tests/unit/theme.test.ts` runs both on the same saved values and compares the results.
+- `src/ui/theme/Appearance.tsx` has the picker and `ThemeSync`, rendered once in the root layout and in `global-error.tsx`. It puts the choice back when React resets `<html>` or `<head>` (the development remount, or a client render of the whole page after an error) and follows other tabs.
+- Dark tokens live once, in `@variant dark` inside `:root` in `globals.css`. Change them there; the custom `dark` variant at the top of the file expands them for both the phone's dark mode and a chosen Dark. Keep `--bg` equal to `THEME_COLOR` in `theme.ts` (a unit test checks it) so the browser bar matches the page.
+- The chosen theme's `theme-color` meta is spelled `rgb()` on purpose: React 19 adopts an existing `<meta>` with the same name and content when it mounts the layout's metas, and could remove ours. Don't "tidy" it to hex.
+- If the Content-Security-Policy moves to nonces or hashes (backlog item "Stricter Content Security Policy"), add the theme script's `sha256` hash to `script-src`; the CSP test in `tests/unit/theme.test.ts` prints the exact value. A hash also works on statically rendered pages such as the start screen, where a per-request nonce can't be added.
+- Not checked from this session: iOS Safari and Android Chrome on real phones (the browser bar colour in particular), and `global-error.tsx` when it is rendered on the server, where a chosen theme may show only after the page loads.
 
 ## Reason sheets (D72g)
 

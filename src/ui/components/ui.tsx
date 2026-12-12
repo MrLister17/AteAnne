@@ -322,6 +322,41 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
   );
 }
 
+/**
+ * One choice out of a few, drawn as a segmented control (`.segmented`) but made
+ * of native radios in a radio group: screen readers hear "radio button, 2 of 3"
+ * and arrow keys move the choice. Options take the width their labels need.
+ * For an on/off pair that isn't a choice, use buttons with aria-pressed instead.
+ */
+export function SegmentedChoice<T extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+  className = "",
+}: {
+  legend: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  const name = useId();
+  return (
+    <fieldset role="radiogroup" className={className}>
+      <legend className="mb-2 px-1 text-[13px] font-bold tracking-wide text-muted uppercase">{legend}</legend>
+      <div className="segmented auto-cols-auto">
+        {options.map((option) => (
+          <label key={option.value}>
+            <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+            {option.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 /* ---------------------------------------------------------------- Sheet (modal) */
 
 export function Sheet({

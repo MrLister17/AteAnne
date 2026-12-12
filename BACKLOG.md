@@ -6,13 +6,14 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
+- **Theme colour:** an Appearance choice (Match my phone, Light, Dark). [claimed: claude, 2026-12-13]
+
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
-- **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
 - **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
