@@ -3,6 +3,7 @@ import { NotFoundError } from "../http/HttpError";
 import { EventAggregate, type EventRecord } from "./EventAggregate";
 import { RateService, receiptDay } from "../fx/RateService";
 import type { Prisma } from "@/generated/prisma/client";
+import type { DayRates } from "@/domain/fx/ExchangeRate";
 
 /** Everything needed to evaluate one event; scoped strictly by event ID. */
 export const EVENT_INCLUDE = {
@@ -64,11 +65,11 @@ export class EventRepository {
     const cashIds = events.flatMap((event) => event.cashReports.map((c) => c.id));
     // Only receipts in another currency need cached rates, and all reads stay on the supplied transaction.
     const rateDays = [...new Set(events.flatMap((event) => event.receipts.filter((r) => r.currency !== event.currency).map(receiptDay)))];
-    const [reversals, disputes, rates] = await Promise.all([
-      cashIds.length ? tx.cashReversal.findMany({ where: { reportId: { in: cashIds } } }) : [],
-      cashIds.length ? tx.cashDispute.findMany({ where: { reportId: { in: cashIds } } }) : [],
-      rateDays.length ? RateService.load(tx, rateDays) : new Map(),
-    ]);
+    // One after another, never Promise.all: inside a transaction every query shares one connection,
+    // and node-postgres deprecates (pg 9 removes) issuing a query while another is still running on it.
+    const reversals = cashIds.length ? await tx.cashReversal.findMany({ where: { reportId: { in: cashIds } } }) : [];
+    const disputes = cashIds.length ? await tx.cashDispute.findMany({ where: { reportId: { in: cashIds } } }) : [];
+    const rates = rateDays.length ? await RateService.load(tx, rateDays) : new Map<string, DayRates>();
     const reversalByReport = new Map(reversals.map((r) => [r.reportId, r]));
     const disputeByReport = new Map(disputes.map((d) => [d.reportId, d]));
     return events.map((loaded) => {
