@@ -12,7 +12,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
 - **F4 Coarse write limit:** a per-actor write limit across all write routes.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
-- **F8 Return-transfer wording:** plainer words for money returned after a corrected bill.
+- **F8 Return-transfer wording:** plainer words for money returned after a corrected bill. [claimed: chatgpt, 2026-12-13]
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
 - **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
