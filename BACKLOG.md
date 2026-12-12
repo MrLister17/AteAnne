@@ -15,7 +15,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 - **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Dev tooling audit:** `npm audit` reports issues only in build and test tooling; update them (for example `cross-spawn`) without changing app behaviour.
 - **Theme colour:** match the browser theme colour to light and dark mode, and consider a theme switch.
-- **Quick split recovery key after an automatic retry:** today the person is told to make a new key in People. Any fix must never leave someone holding a key that no longer works.
+- **Quick split recovery key after an automatic retry:** today the person is told to make a new key in People. Any fix must never leave someone holding a key that no longer works. [claimed: chatgpt, 2026-12-13]
 - **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
