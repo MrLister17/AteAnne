@@ -8,6 +8,13 @@ import type { RateProvider } from "./RateProvider";
 const PROVISIONAL_TTL_MS = 30 * 60 * 1000;
 /** The ECB publishes around 14:00–15:00 UTC; after 18:00 UTC a day's answer is final. */
 const FINAL_AFTER_UTC_HOUR = 18;
+/**
+ * After a failed fetch for a day that already has a usable (provisional) cached
+ * answer, requests keep using that answer and don't ask the source again for a
+ * while: otherwise, during an outage, every event read would wait out the
+ * source's timeouts (up to 2 × 5 s) before answering. The daily job always asks.
+ */
+const RETRY_AFTER_FAILURE_MS = 5 * 60 * 1000;
 /** Receipts may be dated up to a year back. */
 export const MAX_PURCHASE_AGE_DAYS = 366;
 
@@ -27,6 +34,11 @@ type Reader = Pick<Db, "exchangeRate"> | Pick<Tx, "exchangeRate">;
  * minutes, so a receipt bought today shows yesterday's rate until tonight.
  */
 export class RateService {
+  /** One fetch per day at a time in this process, however many requests want it. */
+  private readonly inFlight = new Map<string, Promise<boolean>>();
+  /** Day → time before which a request falls back to the cached answer instead of fetching (see RETRY_AFTER_FAILURE_MS). */
+  private readonly quietUntil = new Map<string, number>();
+
   constructor(
     private readonly db: Db,
     private readonly provider: RateProvider | null,
@@ -51,8 +63,8 @@ export class RateService {
    * Make sure each day has a usable cached answer. Never throws: when the
    * source is down, callers fall back to what's cached (or wait, never guess).
    */
-  /** Returns how many days were (re)fetched. */
-  async ensureDays(days: Iterable<string>): Promise<number> {
+  /** Returns how many days were (re)fetched. `force` (the daily job) ignores the quiet period after a failure. */
+  async ensureDays(days: Iterable<string>, { force = false }: { force?: boolean } = {}): Promise<number> {
     if (!this.provider) return 0;
     const today = this.today();
     const wanted = [...new Set(days)].filter((d) => d <= today && d >= addDays(today, -MAX_PURCHASE_AGE_DAYS)).sort();
@@ -63,21 +75,39 @@ export class RateService {
     for (const day of wanted) {
       const row = byDay.get(day);
       if (row && (this.isFinal(row) || this.now().getTime() - row.fetchedAt.getTime() < PROVISIONAL_TTL_MS)) continue;
-      try {
-        const got = await this.provider.fetchDay(day);
-        if (got.effectiveDate > day) continue; // never use a rate from after the day
-        const data = { effectiveDate: asDate(got.effectiveDate), perEur: got.perEur as Prisma.InputJsonValue, fetchedAt: this.now() };
-        await this.db.exchangeRate.upsert({
-          where: { source_day: { source: this.provider.source, day: asDate(day) } },
-          create: { source: this.provider.source, day: asDate(day), ...data },
-          update: data,
-        });
-        fetched++;
-      } catch (e) {
-        console.warn(`[fx] could not fetch ${day}: ${e instanceof Error ? e.message : String(e)}`);
-      }
+      if (row && !force && (this.quietUntil.get(day) ?? 0) > this.now().getTime()) continue;
+      if (await this.fetchOnce(day, Boolean(row))) fetched++;
     }
     return fetched;
+  }
+
+  /** Fetch and cache one day, sharing an in-progress fetch with concurrent callers. Never throws. */
+  private fetchOnce(day: string, hasFallback: boolean): Promise<boolean> {
+    const running = this.inFlight.get(day);
+    if (running) return running;
+    const provider = this.provider!;
+    const job = (async () => {
+      try {
+        const got = await provider.fetchDay(day);
+        if (got.effectiveDate > day) return false; // never use a rate from after the day
+        const data = { effectiveDate: asDate(got.effectiveDate), perEur: got.perEur as Prisma.InputJsonValue, fetchedAt: this.now() };
+        await this.db.exchangeRate.upsert({
+          where: { source_day: { source: provider.source, day: asDate(day) } },
+          create: { source: provider.source, day: asDate(day), ...data },
+          update: data,
+        });
+        this.quietUntil.delete(day);
+        return true;
+      } catch (e) {
+        console.warn(`[fx] could not fetch ${day}: ${e instanceof Error ? e.message : String(e)}`);
+        if (hasFallback) this.quietUntil.set(day, this.now().getTime() + RETRY_AFTER_FAILURE_MS);
+        return false;
+      } finally {
+        this.inFlight.delete(day);
+      }
+    })();
+    this.inFlight.set(day, job);
+    return job;
   }
 
   /** Cached rates for these days (ECB preferred over fake rows when both exist). */
@@ -105,7 +135,7 @@ export class RateService {
     });
     const days = new Set<string>([this.today()]);
     for (const r of receipts) if (r.currency !== r.event.currency) days.add(r.purchasedOn ? iso(r.purchasedOn) : manilaDay(r.createdAt));
-    await this.ensureDays(days);
+    await this.ensureDays(days, { force: true });
     return days.size;
   }
 
