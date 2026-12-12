@@ -26,11 +26,14 @@ export default function Home() {
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [summaryError, setSummaryError] = useState(false);
   const [retrySummary, setRetrySummary] = useState(0);
+  // A failed load must not look like "no events" (people thought their splits were gone on weak data).
+  const [eventsError, setEventsError] = useState(false);
+  const [retryEvents, setRetryEvents] = useState(0);
   useEffect(() => {
-    api.get<{ events: MyEvent[] }>("/api/me").then((r) => setEvents(r.events)).catch(() => setEvents([]));
+    api.get<{ events: MyEvent[] }>("/api/me").then((r) => { setEvents(r.events); setEventsError(false); }).catch(() => { setEvents((e) => e ?? []); setEventsError(true); });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value read after hydration
     setInstalled(isInstalledApp());
-  }, []);
+  }, [retryEvents]);
   const returning = Boolean(events?.length);
   useEffect(() => {
     if (!returning) return;
@@ -66,6 +69,12 @@ export default function Home() {
       </div>
 
       {returning && summary && (summary.balances.length > 0 || summary.actions.length > 0) && <HomeDashboard summary={summary} />}
+      {eventsError && !returning && (
+        <Notice tone="info">
+          Couldn’t load your events on this phone
+          <button type="button" className="ml-2 inline-flex min-h-11 items-center font-semibold text-violet underline" onClick={() => setRetryEvents((n) => n + 1)}>Try again</button>
+        </Notice>
+      )}
       {returning && summaryError && (
         <Notice tone="info">
           Couldn’t load your balances and actions
