@@ -43,14 +43,8 @@ describe("error messages (D66)", () => {
     expect(bad).toEqual([]);
   });
 
-  // BUG: the receipt reader's failure messages are shown to people as-is
-  // (ReceiptScanService wraps them in HttpError 422/503), but they use the
-  // "X. Y." style D66 removed, e.g. "The receipt reader is busy. Try again in a minute.".
-  // D66 exempts the LLM prompt text in src/server/scan, not these messages.
-  // Fix: in src/server/scan/ReceiptReader.ts and GroqReceiptReader.ts rewrite each
-  // ReceiptReadError message as one sentence without a closing period, e.g.
-  // "The receipt reader is busy, so try again in a minute".
-  it.fails("receipt reader messages follow D66 too", () => {
+  // Fixed: the receipt reader messages follow D66 too (LLM prompt text stays exempt).
+  it("receipt reader messages follow D66 too", () => {
     const bad = thrownMessages(["server/scan"]).filter((f) => endsWithPeriod(f.message) || twoSentences(f.message));
     expect(bad).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Groq from "groq-sdk";
 import { extractJson, GroqReceiptReader } from "@/server/scan/GroqReceiptReader";
 import { ReceiptReadError } from "@/server/scan/ReceiptReader";
@@ -56,8 +56,11 @@ describe("GroqReceiptReader", () => {
     expect(out.totalDue).toBe("352.00");
   });
 
-  it("an unknown or retired model becomes a clear 'update GROQ_VISION_MODEL' message", async () => {
-    await expect(new GroqReceiptReader("k", "old/model", fakeClient(() => badRequest()).client).read(img, "image/jpeg")).rejects.toMatchObject({ reason: "unavailable", message: expect.stringMatching(/GROQ_VISION_MODEL/) });
+  it("an unknown or retired model tells the owner to update GROQ_VISION_MODEL in the logs, not the person scanning", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(new GroqReceiptReader("k", "old/model", fakeClient(() => badRequest()).client).read(img, "image/jpeg")).rejects.toMatchObject({ reason: "unavailable", message: expect.not.stringMatching(/GROQ_VISION_MODEL/) });
+    expect(log.mock.calls.flat().join(" ")).toMatch(/GROQ_VISION_MODEL/);
+    log.mockRestore();
   });
 
   it("invalid or non-receipt output becomes a friendly error, never a guessed draft", async () => {

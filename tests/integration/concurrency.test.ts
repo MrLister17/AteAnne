@@ -349,17 +349,8 @@ describe("saving a receipt twice", () => {
     expect(saved.fundingAcks.map((f) => [f.receiptVersion, f.amountCentavos])).toEqual([[1, 45000n], [2, saved.payableCentavos]]);
   });
 
-  // BUG: creating a receipt has no idempotency key, so a retried save (a double
-  // tap that slips past the busy button, or the app's "try again" after a 504 or a
-  // dropped connection whose request did reach the server) adds the same receipt
-  // twice. The payer's own save auto-confirms funding, so the duplicate counts as
-  // money paid until someone notices and deletes it.
-  // Fix (src/server/validation.ts + ReceiptService.create, owned by reliability):
-  // accept an optional `idempotencyKey` on receiptSchema and, inside the event
-  // lock, look it up in QuickSplitSave with scope `receipt:${eventId}` (same
-  // fingerprint check and replay as createQuick); have the editor send
-  // newIdempotencyKey() once per draft.
-  it.fails("a create retried with the same idempotency key adds one receipt", async () => {
+  // Fixed: a retried receipt save (lost reply, double tap) replays instead of adding a copy.
+  it("a create retried with the same idempotency key adds one receipt", async () => {
     const ctx = await eventWith(app, ["Org", "Lee"]);
     const input = { ...body(ctx.people.Org.memberId), idempotencyKey: "receipt-save-retry-1" } as Parameters<typeof app.receipts.create>[2];
     const res = await together([app.receipts.create(ctx.people.Org.actorId, ctx.eventId, input), app.receipts.create(ctx.people.Org.actorId, ctx.eventId, input)]);

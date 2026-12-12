@@ -5,7 +5,7 @@ import type { Db, Tx } from "../db";
 import { NotFoundError } from "../http/HttpError";
 import { EventAggregate, MAX_LINES, MAX_RECEIPTS, MemberRecord } from "../aggregate/EventAggregate";
 import { RATE_RULES, RateLimiter } from "../security/RateLimiter";
-import { claimsSchema, confirmSplitSchema, createEventSchema, fundingAckSchema, newQuickSplitSchema, quickSplitSchema, receiptSchema, updateReceiptSchema } from "../validation";
+import { claimsSchema, confirmSplitSchema, createEventSchema, createReceiptSchema, fundingAckSchema, newQuickSplitSchema, quickSplitSchema, receiptSchema, updateReceiptSchema } from "../validation";
 import { BaseService, Caller, callerParts } from "./BaseService";
 import { addDays, manilaDay } from "@/domain/money/Currency";
 import { MAX_PURCHASE_AGE_DAYS, RateService } from "../fx/RateService";
@@ -92,12 +92,26 @@ export class ReceiptService extends BaseService {
     }
   }
 
-  async create(caller: Caller, eventId: string, input: z.input<typeof receiptSchema>): Promise<{ receiptId: string }> {
-    const data = receiptSchema.parse(input);
+  async create(caller: Caller, eventId: string, input: z.input<typeof createReceiptSchema>): Promise<{ receiptId: string; replayed?: boolean }> {
+    const { idempotencyKey, ...data } = createReceiptSchema.parse(input);
     this.checkPurchaseDay(data.purchasedOn);
     await this.countSave(caller, eventId);
     await this.prefetchRate(eventId, data);
-    return this.inEvent(caller, eventId, async ({ tx, agg, me }) => ({ receiptId: await this.writeNewReceipt(tx, agg, me, data) }));
+    if (!idempotencyKey) return this.inEvent(caller, eventId, async ({ tx, agg, me }) => ({ receiptId: await this.writeNewReceipt(tx, agg, me, data) }));
+    // Same table as quick splits; the scope keeps receipt keys apart from quick-split keys and fits VarChar(40).
+    const request = { actorId: callerParts(caller).actorId, scope: `rcpt:${this.secrets.sha256(eventId).slice(0, 32)}`, key: idempotencyKey };
+    const fingerprint = this.secrets.sha256(JSON.stringify(data, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    return this.inEvent(caller, eventId, async ({ tx, agg, me }) => {
+      const saved = await tx.quickSplitSave.findUnique({ where: { actorId_scope_key: request } });
+      if (saved) {
+        if (saved.fingerprint !== fingerprint) throw new ConflictError("idempotency_conflict", "This receipt was already saved with different details, so close this form and check the receipt list");
+        if (!agg.record.receipts.some((r) => r.id === saved.receiptId)) throw new ConflictError("receipt_removed", "This receipt was saved and then removed, so close this form and add it again");
+        return { receiptId: saved.receiptId, replayed: true };
+      }
+      const receiptId = await this.writeNewReceipt(tx, agg, me, data);
+      await tx.quickSplitSave.create({ data: { ...request, eventId, receiptId, fingerprint } });
+      return { receiptId, replayed: false };
+    });
   }
 
   async createQuick(actorId: string, eventId: string, input: z.input<typeof quickSplitSchema>) {

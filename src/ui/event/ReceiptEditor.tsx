@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api";
+import { api, newIdempotencyKey } from "../api";
 import { Icon } from "../components/Icon";
 import { Button, Field, MoneyInput, Notice, Sheet, useToast } from "../components/ui";
 import { money, toMinor, toMinorInput } from "../format";
@@ -183,6 +183,8 @@ export function ReceiptEditor({
     if (photoUrl) URL.revokeObjectURL(photoUrl);
   }, [photoUrl]);
   const [busy, setBusy] = useState(false);
+  // One key per new draft, so a retry after a lost reply replays the save instead of adding the receipt twice.
+  const saveKey = useRef(newIdempotencyKey());
   const [tried, setTried] = useState(false);
   const [initial] = useState(() => JSON.stringify(d));
   /** Something was typed by hand (used before a photo overwrites it). */
@@ -246,7 +248,7 @@ export function ReceiptEditor({
     };
     setBusy(true);
     const ok = await act(
-      () => (receipt ? api.put(`/api/receipts/${receipt.id}`, { ...body, expectedVersion: receipt.version }) : api.post<{ receiptId: string }>(`/api/events/${event.id}/receipts`, body)),
+      () => (receipt ? api.put(`/api/receipts/${receipt.id}`, { ...body, expectedVersion: receipt.version }) : api.post<{ receiptId: string }>(`/api/events/${event.id}/receipts`, { ...body, idempotencyKey: saveKey.current })),
       receipt ? "Receipt updated, and everyone checks their claims on it again" : "Receipt saved",
     );
     // The scanned photo is never uploaded or kept (D54): only the details saved here are stored.

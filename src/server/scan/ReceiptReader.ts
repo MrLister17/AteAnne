@@ -53,17 +53,17 @@ export class ClaudeReceiptReader implements ReceiptReader {
         ],
       });
     } catch (error) {
-      if (error instanceof Anthropic.RateLimitError) throw new ReceiptReadError("unavailable", "The receipt reader is busy. Try again in a minute.");
+      if (error instanceof Anthropic.RateLimitError) throw new ReceiptReadError("unavailable", "The receipt reader is busy, so try again in a minute");
       if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-        throw new ReceiptReadError("unavailable", "Receipt scanning isn’t set up correctly. Enter the receipt by hand for now.");
+        throw new ReceiptReadError("unavailable", "Receipt scanning isn’t set up correctly, so enter the receipt by hand for now");
       }
-      if (error instanceof Anthropic.APIError) throw new ReceiptReadError("unavailable", "Couldn’t reach the receipt reader. Try again, or enter it by hand.");
+      if (error instanceof Anthropic.APIError) throw new ReceiptReadError("unavailable", "Couldn’t reach the receipt reader, so try again or enter it by hand");
       throw error;
     }
-    if (response.stop_reason === "refusal") throw new ReceiptReadError("refused", "This photo couldn’t be read. Enter the receipt by hand.");
+    if (response.stop_reason === "refusal") throw new ReceiptReadError("refused", "This photo couldn’t be read, so enter the receipt by hand");
     const out = response.parsed_output;
-    if (!out || response.stop_reason === "max_tokens") throw new ReceiptReadError("unreadable", "Couldn’t read that photo. Try a sharper, well-lit photo, or enter it by hand.");
-    if (!out.is_receipt) throw new ReceiptReadError("not_a_receipt", "That doesn’t look like a readable receipt. Try a clearer photo of the whole receipt.");
+    if (!out || response.stop_reason === "max_tokens") throw new ReceiptReadError("unreadable", "Couldn’t read that photo, so try a sharper, well-lit photo or enter it by hand");
+    if (!out.is_receipt) throw new ReceiptReadError("not_a_receipt", "That doesn’t look like a readable receipt, so try a clearer photo of the whole receipt");
     return toRawReading(out);
   }
 }

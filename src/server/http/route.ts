@@ -234,5 +234,7 @@ function errorResponse(error: unknown, requestId: string): NextResponse {
   const res = new NextResponse(serialize(body), { status, headers: { "content-type": "application/json" } });
   privateHeaders(res.headers);
   if (error instanceof RateLimitedError) res.headers.set("Retry-After", String(error.retryAfterSeconds));
+  // A busy database (503 busy) says when to try again too, so the client waits instead of hammering it.
+  else if (error instanceof HttpError && typeof error.details?.retryAfterSeconds === "number") res.headers.set("Retry-After", String(error.details.retryAfterSeconds));
   return res;
 }
