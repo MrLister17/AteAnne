@@ -23,7 +23,7 @@ Source: *AteAnne — Full SDLC & Financial Specification v1.0* ([docs/spec/](spe
 | FR-15 | Reports: partial/full, pending reserves capacity, idempotent | Done | `PaymentService.report`, `PaymentLedger` | workflow pending/idempotent/over-report; E2E partial |
 | FR-16 | Recipient-only confirm/reject; one reasoned reversal before Done | Done | `verify`, `reject`, `reverse` | workflow; fixture rejections |
 | FR-17 | Done only when all edges verified, no pending/disputes; zero-debt needs no fake payment | Done | `EventAggregate.doneGate` | workflow Done; E2E Done blocked while pending |
-| FR-18 | History, stable identity across recovery, private images, export, audit | Partial | `RecoveryService`, `QueryService.export`, `AuditEvent` | recovery + image tests. **Gap:** deactivating a member who already has financial references is not implemented. Owners can only remove unreferenced members while Collecting. |
+| FR-18 | History, stable identity across recovery, private images, export, audit | Done | `RecoveryService`, `EventService.deactivateMember` with `DeactivationPolicy` (D76), `QueryService.export`, `AuditEvent` | recovery + image tests; `deactivation.test.ts`, `deactivation-policy.test.ts`, E2E `deactivate.spec.ts`. Someone unreferenced can still be removed while Collecting; anyone with money in the event is deactivated instead: access ends at once, every record keeps their name and every total stays. Open owner question: how money still owed by or to a deactivated person is closed out (D76) |
 
 ## Acceptance tests
 
@@ -47,7 +47,7 @@ Source: *AteAnne — Full SDLC & Financial Specification v1.0* ([docs/spec/](spe
 | AT-16 | Sender/owner cannot verify; concurrent double confirm credits once | Done |
 | AT-17 | Reversal recipient-only, once, before Done; disputed edge blocks new reports | Done |
 | AT-18 | Done gate; zero-debt snapshot with no edges can close | Done (zero-debt path covered by gate logic; no dedicated E2E) |
-| AT-19 | Recovery keeps member ID and money; old key single-use; no identity merge | Partial (no deactivation flow; see FR-18) |
+| AT-19 | Recovery keeps member ID and money; old key single-use; no identity merge | Done; deactivation keeps member ID, credits, shares and payment audit, and denies that phone, key and acting-for (D76, `deactivation.test.ts`) |
 | AT-20 | Format/size/metadata/scope checks; receipt vs transfer statements kept separate; retention job | Done |
 | AT-21 | 360px + iPhone layout, labels, 44px targets, focus, reduced motion, persistence after reload, build, restore rehearsal | Done; restore rehearsed on dev data without snapshots |
 

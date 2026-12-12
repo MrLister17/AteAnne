@@ -107,6 +107,7 @@ src/
     event/EventLedger.ts                  totals for the whole event, nets
     event/PhaseMachine.ts                 which phase can go to which
     event/GuestPolicy.ts                  who may act for a guest (no-phone person); admins; conflict rule
+    event/DeactivationPolicy.ts           who may deactivate someone, what still waits on them first (D76)
     receipt/EntryMath.ts                  qty × price and percent helpers for typed receipts
     event/RetentionPolicy.ts              30-day auto-delete date
     event/NextAction.ts                   each person's next step and task list (D53)
@@ -208,6 +209,7 @@ Receipt scan flow: phone shrinks the photo (`src/ui/image.ts`) → `POST /api/ev
 - **Net = paid to stores − your share.** The transfer list is frozen when the organizer freezes the statement.
 - **Payments:** "reported" means pending and changes nothing. Only the **receiver** can confirm. A rejection opens a dispute that **both** sides must resolve. A receiver can undo a confirmation **once**, with a reason, before Done.
 - **Before Done, the organizer can correct a reported bill** after pending reports/disputes resolve (Home → *Something wrong with the bill?*). It needs a reason and goes back to Add & claim; the organizer then taps **Freeze the corrected bill** (a corrected bill never re-freezes by itself). Confirmed money carries forward; overpayments become return transfers. Original history stays read-only; Done stays read-only.
+- **Deactivating someone never moves money** (D76). It waits until nothing waits on them, then every record of theirs keeps counting under their name; a receipt holding their money can't be edited or deleted afterwards.
 - Full detail: `docs/financial-rules.md`. The original spec is in `docs/spec/`.
 
 ---
@@ -331,7 +333,7 @@ Latest results and live Groq scan results: `docs/test-report.md`. CI runs everyt
 
 **Acting for a guest, technically:** the app sends the header `x-ateanne-act-as: <memberId>`. Routes for a person's own actions call `ctx.caller()` and pass it to the service; `BaseService.inEvent` checks `GuestPolicy` inside the event lock and gives the service `me` = the guest and `by` = the real person. All other routes call `ctx.actor()`, which rejects the header. To let a new route work for guests, switch it to `ctx.caller()` and make the service method take a `Caller`.
 
-**Limits (v1):** one payer per receipt; currencies only where the ECB publishes a rate (no VND, TWD, AED or SAR yet); "Show totals in" offers the event's currencies and pesos only; no bill changes after Done; no deactivating a person who already has receipts or claims; deleting an event after payments is blocked (export instead); identity is "this browser" (no accounts); scanning accuracy on real crumpled receipts still needs checking; Groq free tier is about 2–3 scans/minute.
+**Limits (v1):** one payer per receipt; currencies only where the ECB publishes a rate (no VND, TWD, AED or SAR yet); "Show totals in" offers the event's currencies and pesos only; no bill changes after Done; someone deactivated (D76) stays deactivated, and money still owed by or to them can't be recorded in Hatian, so that event can't reach Done; deleting an event after payments is blocked (export instead); identity is "this browser" (no accounts); scanning accuracy on real crumpled receipts still needs checking; Groq free tier is about 2–3 scans/minute.
 
 **Ideas:** receipt scanning on the phone with no AI (Tesseract.js) as a fallback; "paste receipt text" box for iPhone Live Text; push notifications ("Mark confirmed your payment"); multiple payers per receipt; editing after payments with an audit trail; iOS splash screens.
 

@@ -1,6 +1,14 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72c)_
+_Last updated: 2026-12-13 Manila (D76)_
+
+## Deactivating someone with money in the event (D76, branch `claude/deactivate-member`)
+
+- Server: `EventService.deactivateMember` (route `POST /api/events/:id/members/:memberId/deactivate`, `ctx.actor()` so never while acting), rules in `src/domain/event/DeactivationPolicy.ts`, facts gathered by `EventAggregate.deactivationBlockers`. It only flips `Member.active` (plus admin off and recovery expiry) inside `inEvent`, audits `member.deactivated`, then `advanceIfReady` (it can freeze the bill when that person was the last one waited on). No migration: `Member.active` already existed and every membership lookup already required it.
+- `actorId` and `recoveryHash` are kept on purpose: the same browser then gets 403 "Your access to this event was deactivated" on join, and the key gets 410 instead of "not valid". Sessions are per browser, so they are not revoked; other events keep working.
+- Held receipts (inactive payer or inactive current claims) refuse edit and delete in `ReceiptService.update`/`remove`; reports to an inactive recipient are refused in `PaymentService.report`. View fields: `members[].deactivationBlockers` (null unless this viewer may deactivate that person), `receipts[].lockedBy`, `receipts[].splitMemberIds`. `NextActions` takes `payBlockers` so a Pay screen with only money owed to or by someone deactivated explains why instead of naming nobody.
+- `EventApp.fetchView` now drops a loaded view on 401/403/404, so a deactivated or removed phone (or a deleted event) shows "You can’t open this event here" on the next refresh instead of a stale screen.
+- Open for the owner, not built: closing out money owed by or to someone deactivated (no reactivation, and the organizer can't record it for them, so the event can't reach Done and is deleted after 30 days); whether a held receipt should ever be correctable; whether other people's claim changes on a held receipt should be blocked. See D76.
 
 ## Actor write budget (D72c)
 
@@ -145,4 +153,4 @@ Use README setup, an isolated PostgreSQL test database and Node 22. Commands: re
 - Confirm a corrected split’s carry-forward/return-transfer explanation with a real group before relying on it.
 - More real receipt photos and the pilot guide. No real bank transfers, scanner-provider calls or adoption evidence were created. Production health, migration and synthetic API smoke were checked; actual iOS installation still needs a person.
 
-Still deferred: referenced-member deactivation (FR-18/AT-19), multi-funder receipts, automatic push reminders, post-Done changes and whole-event deletion after payment reports. Every event still expires after 30 days; export beforehand.
+Still deferred: closing out money owed by or to a deactivated person (D76), multi-funder receipts, automatic push reminders, post-Done changes and whole-event deletion after payment reports. Every event still expires after 30 days; export beforehand.
