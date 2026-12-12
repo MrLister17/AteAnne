@@ -232,6 +232,8 @@ model Receipt {
   receiptAcks  ReceiptAck[]
 
   @@index([eventId])
+  @@index([authorMemberId])
+  @@index([payerMemberId])
 }
 
 model ReceiptLine {
@@ -276,6 +278,7 @@ model FundingAck {
   createdAt       DateTime @default(now())
 
   @@unique([receiptId, receiptVersion])
+  @@index([memberId])
 }
 
 model Claim {
@@ -305,6 +308,7 @@ model ReceiptAck {
   updatedAt       DateTime        @updatedAt
 
   @@unique([memberId, receiptId])
+  @@index([receiptId])
 }
 
 model ReviewApproval {
@@ -352,6 +356,7 @@ model SnapshotShare {
   netCentavos       BigInt
 
   @@unique([snapshotId, memberId])
+  @@index([memberId])
 }
 
 model SettlementEdge {
@@ -369,6 +374,8 @@ model SettlementEdge {
   disputes  Dispute[]
 
   @@unique([snapshotId, position])
+  @@index([fromMemberId])
+  @@index([toMemberId])
 }
 
 /// Versioned payment instructions; a new row per change, old rows retained.
@@ -390,6 +397,7 @@ model PaymentInstruction {
   reports    PaymentReport[]
 
   @@unique([memberId, version])
+  @@index([qrAssetId])
 }
 
 model PaymentReport {
@@ -430,6 +438,8 @@ model PaymentReport {
 
   @@unique([senderMemberId, idempotencyKey])
   @@index([edgeId])
+  @@index([recipientMemberId])
+  @@index([instructionId])
 }
 
 /// Recipient's single, reasoned correction of their own mistaken verification.
@@ -501,6 +511,7 @@ model CashReport {
 
   @@unique([senderMemberId, idempotencyKey])
   @@index([eventId])
+  @@index([recipientMemberId])
 }
 
 /// The recipient's single, reasoned undo of a mistaken cash confirmation (append-only).
@@ -550,6 +561,7 @@ model Asset {
   instructions   PaymentInstruction[]
 
   @@index([eventId])
+  @@index([ownerMemberId])
 }
 
 /// Non-sensitive operation history. Never contains secrets or image bytes.
@@ -584,6 +596,8 @@ model RateLimitBucket {
   key          String   @id
   windowStart  DateTime
   count        Int      @default(0)
+
+  @@index([windowStart])
 }
 
 /// Private image bytes when STORAGE_DRIVER=database (default; required on Vercel,
