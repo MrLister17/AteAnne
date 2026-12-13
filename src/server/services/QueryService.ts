@@ -96,15 +96,20 @@ export class QueryService {
     };
     const paidOf = (p: { currency: string; amount: string; rate: string; rateDate: string; source: string } | null) =>
       p ? { currency: p.currency, amount: amt(p.amount, p.currency), rate: `1 ${p.currency} = ${p.rate} ${ccy}`, rateDate: p.rateDate, rateSource: p.source } : null;
+    // Money with someone deactivated that the organizer marked settled outside Hatian (D77): never shown as a cash report.
+    const organizer = view.members.find((m) => m.isOwner)?.displayName ?? "the organizer";
+    const marked = (r: { method: string; markedSettled: boolean }) =>
+      r.markedSettled ? { method: "OUTSIDE_HATIAN", markedSettledBy: organizer } : { method: r.method, markedSettledBy: null };
+    const anyMarked = [...view.paymentHistory, ...(view.settlement?.edges ?? []).flatMap((e) => e.reports)].some((r) => r.markedSettled);
     const statement = {
-      notice: "Hatian manual record, not a bank statement: payments are participant reports confirmed by recipients",
+      notice: `Hatian manual record, not a bank statement: payments are participant reports confirmed by recipients${anyMarked ? ", except money with someone deactivated that the organizer marked settled outside Hatian" : ""}`,
       exportedAt: new Date().toISOString(),
       event: { title: view.event.title, phase: view.event.phase, cancelled: view.event.cancelled, financialVersion: view.event.financialVersion, currency: ccy },
       members: view.members.map((m) => ({ id: m.id, seq: m.seq, displayName: m.displayName, active: m.active })),
       supersededStatements: view.statementHistory,
       priorPaymentHistory: view.paymentHistory.map((r) => ({
         reportId: r.id, snapshotId: r.snapshotId, financialVersion: r.financialVersion,
-        from: name(r.from), to: name(r.to), amount: amt(r.amount), currency: ccy, paid: paidOf(r.paid), method: r.method,
+        from: name(r.from), to: name(r.to), amount: amt(r.amount), currency: ccy, paid: paidOf(r.paid), ...marked(r),
         status: r.status, reportedAt: r.createdAt, decidedAt: r.decidedAt,
         reversal: r.reversal, rejectReason: r.rejectReason,
       })),
@@ -151,7 +156,7 @@ export class QueryService {
               amount: amt(x.amount),
               verified: amt(x.verified),
               pending: amt(x.pending),
-              reports: x.reports.map((r) => ({ amount: amt(r.amount), paid: paidOf(r.paid), method: r.method, status: r.status, reportedAt: r.createdAt, decidedAt: r.decidedAt, reversed: Boolean(r.reversal), reversalReason: r.reversal?.reason ?? null, rejectReason: r.rejectReason })),
+              reports: x.reports.map((r) => ({ amount: amt(r.amount), paid: paidOf(r.paid), ...marked(r), status: r.status, reportedAt: r.createdAt, decidedAt: r.decidedAt, reversed: Boolean(r.reversal), reversalReason: r.reversal?.reason ?? null, rejectReason: r.rejectReason })),
             })),
           }
         : null,
@@ -176,13 +181,16 @@ export class QueryService {
     }
     for (const t of statement.settlement?.transfers ?? []) {
       rows.push(["transfer_edge", `${t.from} → ${t.to}`, t.from, "", t.amount, ccy, t.amount, "", "", `verified ${t.verified}`]);
-      for (const r of t.reports) rows.push(["payment_report", `${t.from} → ${t.to}`, t.from, r.method, r.paid?.amount ?? r.amount, r.paid?.currency ?? ccy, r.amount, r.paid?.rate ?? "", r.paid?.rateDate ?? "", r.reversed ? "VERIFIED then REVERSED" : r.status]);
+      for (const r of t.reports) rows.push(["payment_report", `${t.from} → ${t.to}`, t.from, r.method, r.paid?.amount ?? r.amount, r.paid?.currency ?? ccy, r.amount, r.paid?.rate ?? "", r.paid?.rateDate ?? "", r.markedSettledBy ? MARKED_STATUS : r.reversed ? "VERIFIED then REVERSED" : r.status]);
     }
     for (const c of statement.cashPayments) rows.push(["cash_payment", `${c.from} → ${c.to}`, c.from, c.method, c.paid?.amount ?? c.amount, c.paid?.currency ?? ccy, c.amount, c.paid?.rate ?? "", c.paid?.rateDate ?? "", c.status]);
-    for (const r of statement.priorPaymentHistory) rows.push(["prior_payment_report", `${r.from} → ${r.to} (version ${r.financialVersion})`, r.from, r.method, r.paid?.amount ?? r.amount, r.paid?.currency ?? ccy, r.amount, r.paid?.rate ?? "", r.paid?.rateDate ?? "", r.reversal ? "VERIFIED then REVERSED" : r.status]);
+    for (const r of statement.priorPaymentHistory) rows.push(["prior_payment_report", `${r.from} → ${r.to} (version ${r.financialVersion})`, r.from, r.method, r.paid?.amount ?? r.amount, r.paid?.currency ?? ccy, r.amount, r.paid?.rate ?? "", r.paid?.rateDate ?? "", r.markedSettledBy ? MARKED_STATUS : r.reversal ? "VERIFIED then REVERSED" : r.status]);
     const csv = rows.map((row) => row.map((c) => (/[",\n]/.test(c) || /^[=+\-@]/.test(c) ? `"${c.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : c)).join(",")).join("\n");
     return { body: csv, contentType: "text/csv; charset=utf-8", filename: `hatian-${slug}.csv` };
   }
 }
 
 export type EventActivity = Awaited<ReturnType<QueryService["activity"]>>;
+
+/** CSV status of money the organizer marked settled outside Hatian (D77): it counts as confirmed, but nobody confirmed it in the app. */
+const MARKED_STATUS = "VERIFIED (marked settled outside Hatian by the organizer)";

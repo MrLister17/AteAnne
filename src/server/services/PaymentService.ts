@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { ConflictError, PermissionError, ValidationError } from "@/domain/errors";
 import { PaymentLedger } from "@/domain/payments/PaymentLedger";
+import { MarkSettledPolicy } from "@/domain/payments/MarkSettledPolicy";
 import type { Db } from "../db";
 import { NotFoundError } from "../http/HttpError";
 import type { EventAggregate } from "../aggregate/EventAggregate";
 import { RATE_RULES, RateLimiter } from "../security/RateLimiter";
-import { decisionSchema, disputeChoiceSchema, instructionsSchema, rejectSchema, reportSchema, reverseSchema } from "../validation";
+import { decisionSchema, disputeChoiceSchema, instructionsSchema, markSettledSchema, rejectSchema, reportSchema, reverseSchema } from "../validation";
 import { BaseService, Caller, callerParts } from "./BaseService";
 import { Decimal, ExchangeRate, rateFromDay } from "@/domain/fx/ExchangeRate";
 import { formatMinor, manilaDay } from "@/domain/money/Currency";
@@ -274,10 +275,65 @@ export class PaymentService extends BaseService {
     await this.inEvent(caller, eventId, async ({ tx, agg, me }) => {
       const { snap, report } = this.findReport(agg, reportId);
       PaymentLedger.assertCanReverse({ recipientId: report.recipientMemberId, status: report.status, reversed: Boolean(report.reversal) }, me.id, agg.phase === "DONE", data.reason);
+      // The recipient never confirmed it: the organizer recorded it, and that can't be undone (D77).
+      if (MarkSettledPolicy.isMark(report.idempotencyKey)) throw new ConflictError("marked_settled", "The organizer marked this settled outside Hatian, so it can’t be undone");
       if (snap.status !== "ACTIVE") throw new ConflictError("superseded", "This confirmation was carried into a revised bill and can't be changed (fix confirmation mistakes before starting a bill correction)");
       agg.machine.assertIn("SETTLING");
       await tx.paymentReversal.create({ data: { reportId, actorMemberId: me.id, reason: data.reason } });
       await this.audit(tx, eventId, me.id, "payment.verification_reversed", { reportId, amount: report.amountCentavos.toString() });
+    });
+  }
+
+  /**
+   * The organizer marks what's left of a transfer with someone deactivated in
+   * it as settled outside Hatian (D77). Under the event lock: the rules, the
+   * version and amount the organizer saw, then one confirmed payment record on
+   * that transfer for exactly the remaining amount, appended to the history
+   * and stored under a key no phone can send, and an audit entry naming the
+   * organizer. No amount, share or statement changes.
+   */
+  async markSettled(actorId: string, eventId: string, edgeId: string, input: z.input<typeof markSettledSchema>): Promise<{ reportId: string }> {
+    const data = markSettledSchema.parse(input);
+    // Counted before the event lock so it never holds a second connection (D57).
+    await this.limiter.hit(RATE_RULES.financialSavesPerPerson, `${eventId}:${actorId}`);
+    return this.inEvent(actorId, eventId, async ({ tx, agg, me }) => {
+      const policy = agg.markSettled;
+      policy.assertMarker(me);
+      policy.assertEvent(agg.markingEvent());
+      if (agg.record.financialVersion !== data.expectedFinancialVersion) {
+        throw new ConflictError("stale_version", "The event changed while you were looking, so refresh and check again");
+      }
+      const { snap, edge } = this.findEdge(agg, edgeId);
+      const state = agg.paymentLedger(snap)!.edgeState(edge.id);
+      policy.assertCanMark(agg.markableTransfer(state), agg.markingEvent(), data.amount);
+      // A recipient can still undo an earlier confirmation of their own, reopening part of the transfer, so it may be marked again.
+      const marks = edge.reports.filter((r) => MarkSettledPolicy.isMark(r.idempotencyKey)).length;
+      const now = new Date();
+      const report = await tx.paymentReport.create({
+        data: {
+          edgeId: edge.id,
+          senderMemberId: edge.fromMemberId,
+          recipientMemberId: edge.toMemberId,
+          amountCentavos: state.outstanding,
+          // The column needs a value; views and exports show the record as settled outside Hatian, never as cash.
+          method: "CASH",
+          status: "VERIFIED",
+          decidedAt: now,
+          idempotencyKey: MarkSettledPolicy.key(edge.id, marks + 1),
+        },
+      });
+      if (!snap.firstReportAt) await tx.snapshot.update({ where: { id: snap.id }, data: { firstReportAt: now } });
+      // Who still owes whom changed: a screen showing the old balance must refresh before closing the event or marking again.
+      await this.bumpFinancial(tx, eventId);
+      await this.audit(tx, eventId, me.id, "payment.marked_settled", {
+        reportId: report.id,
+        edgeId: edge.id,
+        from: edge.fromMemberId,
+        to: edge.toMemberId,
+        amount: state.outstanding.toString(),
+        deactivated: [edge.fromMemberId, edge.toMemberId].filter((id) => !agg.member(id).active),
+      });
+      return { reportId: report.id };
     });
   }
 

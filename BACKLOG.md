@@ -6,8 +6,6 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
-- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history. [claimed: claude, 2026-12-13]
-
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
@@ -19,6 +17,8 @@ See open pull requests; each one's body names its claim.
 
 ## Done
 
+- **Settle money with a deactivated member:** the organizer marks what's left on a transfer to or from someone deactivated as settled outside Hatian, so the event can reach Done (Yvan chose this on 2026-12-13; #22, D77).
+- **Deactivate a member who has money records** (FR-18 / AT-19): access ends, money history stays (#19, D76).
 - **Appearance choice:** Match my phone, Light or Dark on the start screen (#16, D75).
 - **Dev tooling audit:** updated `cross-spawn`, `minimatch` and `typescript-eslint` in the lockfile (#18). One finding stays: `effect` inside the Prisma command-line tool, whose only fix is moving Prisma back to 6.x.
 - **F2a Lighter event-screen refreshes:** unchanged event views answer 304 (#7, D73).
@@ -34,6 +34,7 @@ See open pull requests; each one's body names its claim.
 - **Prisma `relationJoins` preview:** keep it, or remove it from `prisma/schema.prisma` (one line).
 - **Object storage** for private files (an S3-compatible bucket costs money).
 - **Web push notifications** need a push service and people's opt-in.
+- **Marked settled (D77) follow-ups:** whether a mark can be undone or objected to by the other person, whether the organizer may mark their own debt (allowed now), and whether a disputed transfer with someone deactivated may ever be marked.
 
 ## Before taking the remaining items
 

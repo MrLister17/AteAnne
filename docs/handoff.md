@@ -1,6 +1,15 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D76)_
+_Last updated: 2026-12-13 Manila (D77)_
+
+## Marking money with someone deactivated settled (D77, branch `claude/settle-deactivated`, PR #22)
+
+- Server: `PaymentService.markSettled` (route `POST /api/events/:eventId/edges/:edgeId/settle`, `ctx.actor()` so never while acting), rules in `src/domain/payments/MarkSettledPolicy.ts` (pure), facts from `EventAggregate.markableTransfer`/`markingEvent`/`markableTransfers`. Inside `inEvent` it checks the organizer, the event, `expectedFinancialVersion`, the transfer and the amount, then appends one `VERIFIED` `PaymentReport` for exactly what's left, bumps `financialVersion` and audits `payment.marked_settled`. No migration.
+- A mark is recognised only by its idempotency key, `settled:<transferId>:<n>` (`MarkSettledPolicy.key`/`isMark`). Phones can't send a `:` in a key, so nothing else can look like one. The `method` column holds `CASH` only because it needs a value: views say `markedSettled: true`, exports say `OUTSIDE_HATIAN`. Never show a mark as cash or QR. The export notice adds its "except money with someone deactivated" clause only when the event has a mark, so ordinary exports read as before.
+- `PaymentService.reverse` refuses a mark (409 `marked_settled`). `n` exists because a recipient can still undo an earlier confirmation of their own on the same transfer, which reopens part of it for a second mark.
+- View: `settlement.edges[].markSettled` (`{ amount, blockers }`, only for the organizer as themselves, only in Pay), `reports[].markedSettled`, `paymentHistory[].markedSettled`. `NextActions` takes `markable` per transfer and gives the organizer a `markSettled` task after their own payments; Home, the Next card, "See what's left" and reminders all have wording for it.
+- UI: `MarkSettled` and `MarkedNote` in `src/ui/event/SettlementSection.tsx`, shown on the organizer's own transfers and under Other payments, which unfolds when the organizer's next step is there. The sheet keeps the amount and version it opened with (as D72g), so a change in between is refused with the reason instead of marking a different amount.
+- Open for the owner, not built: undoing a mark, or letting the other person object; keeping the organizer from marking their own debt (allowed now, see D39 vs D77); marking a disputed transfer. A waiting payment or dispute with someone deactivated is blocked but can't arise today (D76 waits for them first), so those blockers are only tested by writing the rows directly.
 
 ## Deactivating someone with money in the event (D76, branch `claude/deactivate-member`)
 
@@ -8,7 +17,7 @@ _Last updated: 2026-12-13 Manila (D76)_
 - `actorId` and `recoveryHash` are kept on purpose: the same browser then gets 403 "Your access to this event was deactivated" on join, and the key gets 410 instead of "not valid". Sessions are per browser, so they are not revoked; other events keep working.
 - Held receipts (inactive payer or inactive current claims) refuse edit and delete in `ReceiptService.update`/`remove`; reports to an inactive recipient are refused in `PaymentService.report`. View fields: `members[].deactivationBlockers` (null unless this viewer may deactivate that person), `receipts[].lockedBy`, `receipts[].splitMemberIds`. `NextActions` takes `payBlockers` so a Pay screen with only money owed to or by someone deactivated explains why instead of naming nobody.
 - A deactivated or removed phone (or a deleted event) shows "You can’t open this event here" on the next refresh: that comes from the denied-refresh handling in `EventApp.fetchView` that ChatGPT's #12 added, so deactivation needed no client change of its own there.
-- Open for the owner, not built: closing out money owed by or to someone deactivated (no reactivation, and the organizer can't record it for them, so the event can't reach Done and is deleted after 30 days); whether a held receipt should ever be correctable; whether other people's claim changes on a held receipt should be blocked. See D76.
+- Open for the owner, not built: whether a held receipt should ever be correctable; whether other people's claim changes on a held receipt should be blocked. See D76. Closing out money owed by or to someone deactivated is now D77 (above); there is still no reactivation.
 
 ## Script nonces (#14, D75a)
 

@@ -61,6 +61,7 @@ const AUDIT_TEXT: Record<string, string> = {
   "payment.rejected": "marked a payment not received",
   "payment.cancelled": "cancelled a pending report",
   "payment.verification_reversed": "reversed a confirmation",
+  "payment.marked_settled": "marked a payment settled outside Hatian",
   "dispute.choice": "answered a dispute",
   "asset.uploaded": "uploaded a private image",
   "asset.removed": "removed a receipt photo",
@@ -514,7 +515,7 @@ export function PeopleTab() {
                   </li>
                   <li>Their receipts, items and payments stay, and deactivating doesn’t change any amount</li>
                   <li>Receipts they paid for or claimed from can’t be edited or deleted after this</li>
-                  <li>Money they still owe or are owed stays on the bill, but payments with them can’t be recorded in Hatian</li>
+                  <li>Money they still owe or are owed stays on the bill, and once it’s sorted out outside Hatian the organizer marks it settled</li>
                   <li>This can’t be undone</li>
                 </ul>
               </Notice>

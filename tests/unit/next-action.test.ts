@@ -293,3 +293,34 @@ describe("someone deactivated (D76)", () => {
     expect(new NextActions(i).tasksFor(JUAN).some((t) => t.kind === "fixReceipt")).toBe(false);
   });
 });
+
+describe("money with someone deactivated, marked settled by the organizer (D77)", () => {
+  const people = (inactive: string) => [MARK, ANA, JUAN].map((id) => ({ id, active: id !== inactive, entryComplete: true }));
+  const note = "Ana → Juan: ₱698.50 can’t be paid and confirmed as usual because Ana was deactivated, so the organizer can mark it settled";
+  const pay = (over: Partial<NextActionInput> = {}) => input({ phase: "SETTLING", rosterLocked: true, freezeBlockers: [], payBlockers: [note], ...over });
+
+  it("asks only the organizer, for exactly what's left, and everyone else waits for them by name", () => {
+    const gone = transfer({ id: "t2", from: ANA, to: JUAN, verified: 10_000n, capacity: 59_850n, markable: true });
+    const i = pay({ members: people(ANA), transfers: [gone] });
+    expect(next(i, MARK)).toEqual({ kind: "markSettled", transferId: "t2", fromId: ANA, toId: JUAN, amount: 59_850n });
+    expect(new NextActions(i).tasksFor(JUAN)).toEqual([]);
+    expect(next(i, JUAN)).toMatchObject({ kind: "waiting", step: "pay", on: [{ memberId: MARK, task: { kind: "markSettled", transferId: "t2" } }], reasons: [] });
+    expect(toWire(next(i, MARK))).toEqual({ kind: "markSettled", transferId: "t2", fromId: ANA, toId: JUAN, amount: "59850" });
+  });
+
+  it("comes after the organizer's own payments", () => {
+    const own = transfer({ id: "t1", from: MARK, to: JUAN });
+    const gone = transfer({ id: "t2", from: JUAN, to: ANA, markable: true });
+    const tasks = new NextActions(pay({ members: people(ANA), transfers: [gone, own] })).tasksFor(MARK);
+    expect(tasks.map((t) => t.kind)).toEqual(["pay", "markSettled"]);
+  });
+
+  it("asks nothing while it's blocked or once nothing is left, so the wait still says why", () => {
+    const blocked = transfer({ id: "t2", from: ANA, to: JUAN, markable: false });
+    const i = pay({ members: people(ANA), transfers: [blocked] });
+    expect(new NextActions(i).tasksFor(MARK)).toEqual([]);
+    expect(next(i, MARK)).toEqual({ kind: "waiting", step: "pay", on: [], reasons: [note] });
+    const settled = transfer({ id: "t2", from: ANA, to: JUAN, verified: 69_850n, capacity: 0n, settled: true, markable: true });
+    expect(new NextActions(pay({ members: people(ANA), transfers: [settled] })).tasksFor(MARK)).toEqual([]);
+  });
+});

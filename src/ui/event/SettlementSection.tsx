@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { api, newIdempotencyKey } from "../api";
 import { ReasonAction } from "./ReasonAction";
 import { Icon } from "../components/Icon";
-import { ActionError, Badge, BalanceBanner, Button, Card, CopyButton, Disclosure, Field, MoneyInput, Notice, Progress, SectionTitle, Sheet } from "../components/ui";
+import { ActionError, Badge, BalanceBanner, Blockers, Button, Card, CopyButton, Disclosure, Field, MoneyInput, Notice, Progress, SectionTitle, Sheet } from "../components/ui";
 import { money, timeAgo, toMinor, toMinorInput } from "../format";
 import { MAX_CLIENT_UPLOAD_BYTES, prepareImage, uploadName } from "../image";
 import { EdgeView, View, todayRate, useAction, useEvent, useInlineAction } from "./EventContext";
@@ -15,10 +15,11 @@ import { currencyInfo, formatMinorNumber, shortDay } from "@/domain/money/Curren
 
 /**
  * Settlement: frozen edges, payment instructions (cash/QR), "reported sent"
- * vs recipient-confirmed amounts, rejection disputes and reversal.
+ * vs recipient-confirmed amounts, rejection disputes and reversal, and the
+ * organizer marking money with someone deactivated settled (D77).
  */
 export function SettlementSection() {
-  const { view, me, event, name, shown, moneyAbs, viewRate } = useEvent();
+  const { view, me, event, name, shown, moneyAbs, viewRate, focus } = useEvent();
   const s = view.settlement!;
   const mine = s.positions.find((p) => p.memberId === me.memberId)!;
   const toPay = s.edges.filter((e) => e.from === me.memberId);
@@ -27,6 +28,10 @@ export function SettlementSection() {
   // The transfer your next step is about gets a ring, so it's easy to find (D53).
   const next = view.next;
   const focused = "transferId" in next ? next.transferId : null;
+  // Opened at, or next up on, a transfer that isn't yours (the organizer's "mark it settled", D77): unfold the list so
+  // it can scroll there, and keep it unfolded once that's done so the result stays in view.
+  const [othersOpen, setOthersOpen] = useState(false);
+  if (!othersOpen && others.some((e) => e.id === focus?.transferId || e.id === focused)) setOthersOpen(true);
 
   return (
     <div className="space-y-3">
@@ -36,7 +41,13 @@ export function SettlementSection() {
         exact={viewRate ? moneyAbs(mine.remaining) : undefined}
         {...creditLabel(view, me.memberId, (v) => moneyAbs(v))}
       />
-      {event.phase === "DONE" && <Notice tone="receive" title="Done">Every payment was confirmed by the person who got it, and this record is read-only</Notice>}
+      {event.phase === "DONE" && (
+        <Notice tone="receive" title="Done">
+          {anyMarkedSettled(view)
+            ? "Every payment was confirmed by the person who got it or marked settled by the organizer, and this record is read-only"
+            : "Every payment was confirmed by the person who got it, and this record is read-only"}
+        </Notice>
+      )}
       {s.edges.length === 0 && <Notice tone="receive">Nobody owes anybody in this event</Notice>}
 
       {toPay.length > 0 && <SectionTitle>{toPay.every((e) => e.returning) ? "Money back" : "You pay"}</SectionTitle>}
@@ -52,13 +63,20 @@ export function SettlementSection() {
       {(toReceive.length > 0 || view.instructions[me.memberId]) && event.phase !== "DONE" && <InstructionsEditor />}
 
       {others.length > 0 && (
-        <Disclosure summary={`Other payments (${others.length})`} icon="users" className="card px-4 py-0">
+        <Disclosure summary={`Other payments (${others.length})`} icon="users" className="card px-4 py-0" open={othersOpen || undefined}>
           {others.map((e) => {
             const gone = deactivatedIn(view, e);
             return (
-              <Card key={e.id} className="space-y-2">
+              <Card key={e.id} className={`space-y-2 scroll-mt-28 ${focused === e.id ? "border-violet ring-2 ring-violet-soft" : ""}`}>
+                <div id={`transfer-${e.id}`} />
                 <EdgeHeader edge={e} />
-                {gone && !e.settled && <p className="text-[14px] text-muted">This can’t be recorded in Hatian, since {name(gone)} was deactivated</p>}
+                <MarkedNote edge={e} />
+                {gone && !e.settled && (
+                  <p className="text-[14px] text-muted">
+                    This can’t be confirmed in Hatian since {name(gone)} was deactivated, so {settleOutside(e, me.isOwner, event.phase === "SETTLING" && !event.cancelled)}
+                  </p>
+                )}
+                <MarkSettled edge={e} />
               </Card>
             );
           })}
@@ -73,6 +91,34 @@ function deactivatedIn(view: View, edge: EdgeView): string | null {
   return [edge.from, edge.to].find((id) => view.members.find((m) => m.id === id)?.active === false) ?? null;
 }
 
+/**
+ * How a transfer with someone deactivated gets closed (D77): once it's sorted
+ * out outside Hatian, the organizer marks it settled. The second half of a
+ * sentence about why it can't be paid and confirmed as usual.
+ */
+function settleOutside(edge: EdgeView, isOwner: boolean, open: boolean): string {
+  if (edge.markSettled) return "once it’s sorted out outside Hatian, you can mark it settled here";
+  if (isOwner) return "it stays open on the bill";
+  return open ? "once it’s sorted out outside Hatian, the organizer can mark it settled" : "ask the organizer what to do";
+}
+
+/** What the organizer marked settled outside Hatian on a transfer (D77): it counts as paid, but nobody confirmed it in the app. */
+function markedAmount(edge: EdgeView): bigint {
+  return edge.reports.filter((r) => r.markedSettled && r.status === "VERIFIED" && !r.reversal).reduce((sum, r) => sum + BigInt(r.amount), 0n);
+}
+
+/** Whether the organizer marked any money settled outside Hatian on the current statement (D77). */
+export function anyMarkedSettled(view: View): boolean {
+  return (view.settlement?.edges ?? []).some((e) => markedAmount(e) > 0n);
+}
+
+/** "by you", or "by Mark, the organizer": who marked money settled outside Hatian (D77). */
+function markedBy(view: View): string {
+  if (view.me.isOwner) return "by you";
+  const organizer = view.members.find((m) => m.isOwner);
+  return organizer ? `by ${organizer.displayName}, the organizer` : "by the organizer";
+}
+
 /** One line of status per transfer: "PHP 400.00 received · PHP 298.50 left" (in the settle-up currency). */
 export function edgeStatus(edge: EdgeView, ccy = "PHP"): string {
   const php = (v: string | bigint) => money(v, ccy);
@@ -80,9 +126,13 @@ export function edgeStatus(edge: EdgeView, ccy = "PHP"): string {
   const pending = BigInt(edge.pending);
   // What hasn't been sent yet: money already reported is "sent, waiting", not "left".
   const left = BigInt(edge.capacity);
-  if (edge.settled) return `${php(edge.amount)} received`;
+  // Marked settled outside Hatian (D77) counts as paid, but nobody received it in the app.
+  const marked = markedAmount(edge);
+  if (edge.settled && marked === 0n) return `${php(edge.amount)} received`;
   const parts: string[] = [];
-  if (verified > 0n) parts.push(`${php(verified)} received`);
+  if (verified - marked > 0n) parts.push(`${php(verified - marked)} received`);
+  if (marked > 0n) parts.push(`${php(marked)} marked settled`);
+  if (edge.settled) return parts.join(" · ");
   if (pending > 0n) parts.push(`${php(pending)} sent, waiting`);
   parts.push(left > 0n ? `${php(left)} left` : "nothing left");
   return parts.join(" · ");
@@ -126,7 +176,7 @@ function EdgeHeader({ edge, title }: { edge: EdgeView; title?: string }) {
             </>
           )}
         </p>
-        {edge.settled ? <Badge tone="receive">✓ Received</Badge> : edge.disputed ? <Badge tone="pay">Didn’t arrive</Badge> : edge.pending !== "0" ? <Badge tone="warn">Sent</Badge> : <Badge>Open</Badge>}
+        {edge.settled ? <Badge tone="receive">{markedAmount(edge) > 0n ? "✓ Settled" : "✓ Received"}</Badge> : edge.disputed ? <Badge tone="pay">Didn’t arrive</Badge> : edge.pending !== "0" ? <Badge tone="warn">Sent</Badge> : <Badge>Open</Badge>}
       </div>
       <Progress value={Number(edge.verified)} pending={Number(edge.pending)} max={Number(edge.amount)} tone="receive" />
       <p className="tnum text-[14px] text-muted" data-testid="edge-status">
@@ -147,10 +197,12 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
   const canReport = !recipientGone && !edge.settled && event.phase === "SETTLING" && !event.cancelled && (!edge.disputed || Boolean(agreedReplacement)) && edge.capacity !== "0" && !view.cash.paused;
   const sentSome = edge.pending !== "0";
   const returnOnHold = edge.returning && (sentSome || edge.disputed || view.cash.paused || event.cancelled);
-  const title = edge.returning
-    ? edge.settled ? `Gave back ${php(edge.amount)} to ${name(edge.to)}`
-      : returnOnHold ? `Money back to ${name(edge.to)}` : `Give back ${php(edge.capacity)} to ${name(edge.to)}`
-    : edge.settled ? `Paid ${name(edge.to)} ${php(edge.amount)}` : `Pay ${name(edge.to)} ${php(edge.outstanding)}`;
+  const title = edge.settled && markedAmount(edge) > 0n
+    ? `Settled ${php(edge.amount)} with ${name(edge.to)}`
+    : edge.returning
+      ? edge.settled ? `Gave back ${php(edge.amount)} to ${name(edge.to)}`
+        : returnOnHold ? `Money back to ${name(edge.to)}` : `Give back ${php(edge.capacity)} to ${name(edge.to)}`
+      : edge.settled ? `Paid ${name(edge.to)} ${php(edge.amount)}` : `Pay ${name(edge.to)} ${php(edge.outstanding)}`;
   // Pay in (D58): the receiver's accepted currencies with a rate today. A replacement re-records the same money in its original currency.
   const rejected = agreedReplacement ? edge.reports.find((r) => r.id === agreedReplacement) : undefined;
   const options = rejected?.paid ? [rejected.paid.currency] : payCurrencies(view, edge.to);
@@ -165,11 +217,13 @@ function PayEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
     <Card className={`space-y-3 scroll-mt-28 ${focused ? "border-violet ring-2 ring-violet-soft" : ""}`}>
       <div id={`transfer-${edge.id}`} />
       <EdgeHeader edge={edge} title={title} />
+      <MarkedNote edge={edge} />
       {recipientGone && !edge.settled && (
         <Notice tone="warn" title={`${name(edge.to)} was deactivated`}>
-          A payment to them can’t be confirmed in Hatian anymore, so {me.isOwner ? "it stays open on the bill" : "ask the organizer what to do"}
+          A payment to them can’t be confirmed in Hatian anymore, so {settleOutside(edge, me.isOwner, event.phase === "SETTLING" && !event.cancelled)}
         </Notice>
       )}
+      <MarkSettled edge={edge} />
       {!edge.settled && !recipientGone && !returnOnHold && (
         <div className="rounded-xl bg-surface-2 p-3 text-[15px]">
           <p className="font-semibold">How {name(edge.to)} wants to be paid</p>
@@ -441,20 +495,135 @@ export function DidntArriveSheet({ reportId, reportVersion, senderId, onClose }:
 }
 
 function ReceiveEdge({ edge, focused }: { edge: EdgeView; focused: boolean }) {
-  const { view, me, name, money: php } = useEvent();
+  const { view, me, event, name, money: php } = useEvent();
   const senderGone = deactivatedIn(view, edge) === edge.from;
+  const title = edge.settled && markedAmount(edge) > 0n
+    ? `Settled ${php(edge.amount)} with ${name(edge.from)}`
+    : edge.settled ? `${name(edge.from)} paid you ${php(edge.amount)}` : `${name(edge.from)} pays you ${php(edge.outstanding)}`;
   return (
     <Card className={`space-y-3 scroll-mt-28 ${focused ? "border-violet ring-2 ring-violet-soft" : ""}`}>
       <div id={`transfer-${edge.id}`} />
-      <EdgeHeader edge={edge} title={edge.settled ? `${name(edge.from)} paid you ${php(edge.amount)}` : `${name(edge.from)} pays you ${php(edge.outstanding)}`} />
+      <EdgeHeader edge={edge} title={title} />
+      <MarkedNote edge={edge} />
       {senderGone && !edge.settled && (
         <Notice tone="warn" title={`${name(edge.from)} was deactivated`}>
-          They can’t record a payment to you in Hatian anymore, so {me.isOwner ? "it stays open on the bill" : "ask the organizer what to do"}
+          They can’t record a payment to you in Hatian anymore, so {settleOutside(edge, me.isOwner, event.phase === "SETTLING" && !event.cancelled)}
         </Notice>
       )}
+      <MarkSettled edge={edge} />
       {edge.disputed && edge.dispute && <DisputeCard edge={edge} />}
       <ReportList edge={edge} role="recipient" />
     </Card>
+  );
+}
+
+/** Under a transfer the organizer marked settled outside Hatian (D77). */
+function MarkedNote({ edge }: { edge: EdgeView }) {
+  const { view } = useEvent();
+  if (!edge.settled || markedAmount(edge) === 0n) return null;
+  return (
+    <p className="text-[14px] text-muted" data-testid="marked-settled-note">
+      Marked settled outside Hatian {markedBy(view)}
+    </p>
+  );
+}
+
+/**
+ * The organizer, as themselves, marks what's left of a transfer with someone
+ * deactivated as settled outside Hatian (D77). The sheet keeps the amount and
+ * event version it opened with, so anything that changed in the meantime is
+ * refused with the reason instead of marking a different amount.
+ */
+function MarkSettled({ edge }: { edge: EdgeView }) {
+  const { view, event, name, money: php } = useEvent();
+  const { run, error, clearError } = useInlineAction();
+  const [request, setRequest] = useState<{ amount: string; version: number } | null>(null);
+  const [understood, setUnderstood] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const option = edge.markSettled;
+  const from = name(edge.from);
+  const to = name(edge.to);
+  const gone = deactivatedIn(view, edge);
+  return (
+    <>
+      {option && !edge.settled && (option.blockers.length > 0 ? (
+        <Blockers items={option.blockers} title="Before you can mark this settled" />
+      ) : (
+        <Button
+          full
+          variant="secondary"
+          icon="check"
+          aria-haspopup="dialog"
+          aria-label={`Mark as settled, ${from} to ${to}`}
+          onClick={() => {
+            clearError();
+            setUnderstood(false);
+            setRequest({ amount: option.amount, version: event.financialVersion });
+          }}
+        >
+          Mark as settled
+        </Button>
+      ))}
+      {request && (
+        <Sheet
+          open
+          title="Mark as settled?"
+          onClose={() => {
+            if (!saving) setRequest(null);
+          }}
+          footer={
+            <div className="space-y-2">
+              <ActionError message={error} />
+              <Button
+                full
+                icon="check"
+                busyLabel="Marking…"
+                disabled={!understood}
+                onClick={async () => {
+                  setSaving(true);
+                  const done = await run(
+                    () => api.post(`/api/events/${event.id}/edges/${edge.id}/settle`, { confirmed: true, amount: request.amount, expectedFinancialVersion: request.version }),
+                    `Marked ${php(request.amount)} from ${from} to ${to} as settled`,
+                  );
+                  setSaving(false);
+                  if (done !== undefined) setRequest(null);
+                  return done;
+                }}
+              >
+                Mark {php(request.amount)} as settled
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-surface-2 p-4 text-center">
+              <p className="text-[15px] font-semibold break-words">
+                {from} pays {to}
+              </p>
+              <p className="tnum wrap-anywhere text-[clamp(1.75rem,7vw,2.5rem)] leading-tight font-bold" data-testid="mark-settled-amount">
+                {php(request.amount)}
+              </p>
+              <p className="text-[14px] text-muted">Still open on this payment</p>
+            </div>
+            <Notice tone="warn" title="Only if it was settled outside Hatian">
+              <ul className="list-disc space-y-1 pl-4">
+                <li>
+                  {from} and {to} sorted out {php(request.amount)} outside Hatian, for example in cash or by bank transfer
+                </li>
+                {gone && <li>{name(gone)} was deactivated, so nobody can confirm it in Hatian</li>}
+                <li>Everyone in the event sees that you marked it settled</li>
+                <li>No amount or share changes, and the event can be done once everything is settled</li>
+                <li>This can’t be undone</li>
+              </ul>
+            </Notice>
+            <label className="flex min-h-12 items-center gap-3 text-[15px]">
+              <input type="checkbox" className="size-5 shrink-0" checked={understood} disabled={saving} onChange={(e) => setUnderstood(e.target.checked)} />
+              It was settled outside Hatian, and I understand this can’t be undone
+            </label>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -515,18 +684,20 @@ function PendingReport({ edge, report: r }: { edge: EdgeView; report: ReportView
 }
 
 function ReportRow({ edge, report: r, role }: { edge: EdgeView; report: ReportView; role: "sender" | "recipient" }) {
-  const { name, event, currency } = useEvent();
+  const { view, name, event, currency } = useEvent();
   const act = useAction();
   return (
     <li className="rounded-xl border border-line p-3 text-[15px]">
       <div className="flex items-center gap-2">
-        <Icon name={r.method === "CASH" ? "cash" : "qr"} size={18} className="text-muted" />
+        {/* Marked settled outside Hatian (D77) is neither cash nor QR: nobody recorded how it was paid. */}
+        <Icon name={r.markedSettled ? "check" : r.method === "CASH" ? "cash" : "qr"} size={18} className="text-muted" />
         <b className="tnum">{sentAmount(r, currency)}</b>
         <span className="text-[13px] text-muted">{timeAgo(r.createdAt)}</span>
         <span className="ml-auto">
-          {r.reversal ? <Badge tone="warn">Confirmation undone</Badge> : r.status === "VERIFIED" ? <Badge tone="receive">✓ Received</Badge> : r.status === "REPORTED" ? <Badge tone="warn">Sent</Badge> : r.status === "REJECTED" ? <Badge tone="pay">Didn’t arrive</Badge> : <Badge>Cancelled</Badge>}
+          {r.markedSettled ? <Badge tone="receive">✓ Settled</Badge> : r.reversal ? <Badge tone="warn">Confirmation undone</Badge> : r.status === "VERIFIED" ? <Badge tone="receive">✓ Received</Badge> : r.status === "REPORTED" ? <Badge tone="warn">Sent</Badge> : r.status === "REJECTED" ? <Badge tone="pay">Didn’t arrive</Badge> : <Badge>Cancelled</Badge>}
         </span>
       </div>
+      {r.markedSettled && <p className="mt-1 text-[14px] text-muted">Marked settled outside Hatian {markedBy(view)}</p>}
       {r.paid && <p className="mt-1 text-[13px] text-muted">{paidLine(r, currency)}</p>}
       {r.note && <p className="mt-1 text-[14px] text-muted">“{r.note}”</p>}
       {r.replacesReportId && <p className="mt-1 text-[13px] text-muted">Recorded again after you both agreed, so it isn’t new money</p>}
@@ -537,7 +708,7 @@ function ReportRow({ edge, report: r, role }: { edge: EdgeView; report: ReportVi
           Cancel this
         </Button>
       )}
-      {role === "recipient" && r.status === "VERIFIED" && !r.reversal && event.phase === "SETTLING" && (
+      {role === "recipient" && r.status === "VERIFIED" && !r.reversal && !r.markedSettled && event.phase === "SETTLING" && (
         <ReasonAction
           label="I confirmed this by mistake"
           title="Undo confirmation"

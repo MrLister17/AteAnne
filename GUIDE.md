@@ -114,6 +114,7 @@ src/
     settlement/SettlementPlanner.ts       who pays whom (transfer list)
     payments/PaymentLedger.ts             pending/confirmed/disputed payment rules
     payments/ForeignPayment.ts            paying a transfer in another currency
+    payments/MarkSettledPolicy.ts         when the organizer may mark money with someone deactivated settled (D77)
     errors.ts                             ValidationError / ConflictError / PermissionError
   server/           ← SERVER LOGIC
     config.ts                 reads & validates environment variables
@@ -210,6 +211,7 @@ Receipt scan flow: phone shrinks the photo (`src/ui/image.ts`) → `POST /api/ev
 - **Payments:** "reported" means pending and changes nothing. Only the **receiver** can confirm. A rejection opens a dispute that **both** sides must resolve. A receiver can undo a confirmation **once**, with a reason, before Done.
 - **Before Done, the organizer can correct a reported bill** after pending reports/disputes resolve (Home → *Something wrong with the bill?*). It needs a reason and goes back to Add & claim; the organizer then taps **Freeze the corrected bill** (a corrected bill never re-freezes by itself). Confirmed money carries forward; overpayments become return transfers. Original history stays read-only; Done stays read-only.
 - **Deactivating someone never moves money** (D76). It waits until nothing waits on them, then every record of theirs keeps counting under their name; a receipt holding their money can't be edited or deleted afterwards.
+- **Money with someone deactivated is closed out by the organizer** (D77). Nobody can pay or confirm it in Hatian anymore, so once it's sorted out outside Hatian the organizer (as themselves, not an admin) marks what's left on that transfer settled. That appends one confirmed payment for exactly the amount left, named as the organizer's in history, Activity and exports, and changes no amount or share. It waits while a payment on that transfer waits, while it's disputed or while cash waits, and it can't be undone in the app.
 - Full detail: `docs/financial-rules.md`. The original spec is in `docs/spec/`.
 
 ---
@@ -334,7 +336,7 @@ Latest results and live Groq scan results: `docs/test-report.md`. CI runs everyt
 
 **Acting for a guest, technically:** the app sends the header `x-ateanne-act-as: <memberId>`. Routes for a person's own actions call `ctx.caller()` and pass it to the service; `BaseService.inEvent` checks `GuestPolicy` inside the event lock and gives the service `me` = the guest and `by` = the real person. All other routes call `ctx.actor()`, which rejects the header. To let a new route work for guests, switch it to `ctx.caller()` and make the service method take a `Caller`.
 
-**Limits (v1):** one payer per receipt; currencies only where the ECB publishes a rate (no VND, TWD, AED or SAR yet); "Show totals in" offers the event's currencies and pesos only; no bill changes after Done; someone deactivated (D76) stays deactivated, and money still owed by or to them can't be recorded in Hatian, so that event can't reach Done; deleting an event after payments is blocked (export instead); identity is "this browser" (no accounts); scanning accuracy on real crumpled receipts still needs checking; Groq free tier is about 2–3 scans/minute.
+**Limits (v1):** one payer per receipt; currencies only where the ECB publishes a rate (no VND, TWD, AED or SAR yet); "Show totals in" offers the event's currencies and pesos only; no bill changes after Done; someone deactivated (D76) stays deactivated, and money still owed by or to them can't be paid or confirmed in Hatian, only marked settled by the organizer once it's sorted out outside Hatian (D77), and a mark can't be undone in the app; deleting an event after payments is blocked (export instead); identity is "this browser" (no accounts); scanning accuracy on real crumpled receipts still needs checking; Groq free tier is about 2–3 scans/minute.
 
 **Ideas:** receipt scanning on the phone with no AI (Tesseract.js) as a fallback; "paste receipt text" box for iPhone Live Text; push notifications ("Mark confirmed your payment"); multiple payers per receipt; editing after payments with an audit trail; iOS splash screens.
 
