@@ -56,9 +56,15 @@ After merging main (through #16, #18 and #21) into the branch: typecheck, 420 un
 - `npm audit` before: 11 findings (1 critical `cross-spawn`, 3 high in the Prisma CLI's `effect`, 7 moderate `minimatch`/`typescript-eslint`). After `npm audit fix` without `--force`: 3 high, all the same `effect` chain under `prisma`.
 - Only `package-lock.json` changed. Lint (no errors), typecheck, 378 unit tests, 140 integration tests and the production build passed.
 
+## Browser identity count for F5, #24 (2026-12-13 Manila, D72h)
+
+- The focused integration test ran the [owner query](../scripts/count-unbound-actors.sql) in a read-only transaction using temporary tables. It passed on an empty set and on synthetic fixtures with active, inactive and unbound members, live and expired sessions, a session exactly at expiry, a revoked session and multiple retry rows.
+- On a separate migrated PostgreSQL 16.16 database with 100 synthetic identities, the query returned 60 unbound, 20 with Quick Split state and 40 without. UTC, Manila and Los Angeles sessions gave identical results. These are fixture counts only. No production database was queried. [Full checks and deployment](https://github.com/MrLister17/AteAnne/pull/24)
+
 ## iOS startup images, #23 (2026-12-13 Manila, D75b)
 
 - On `39652ac` plus the startup changes, reference, lint, typecheck, 424 unit tests, 158 integration tests, production build and 124 Playwright Chromium tests passed (iPhone 15 and 360 px Android, Node 22.24.0, isolated PostgreSQL 16.16). See [#23](https://github.com/MrLister17/AteAnne/pull/23) for the checks after integrating #22.
+- After integrating #22, `7c18127` passed reference, lint, typecheck, 438 unit, 174 integration, build and 130 Chromium tests. The 104 PNGs matched the earlier build byte for byte. [Production verification](https://github.com/MrLister17/AteAnne/pull/23#issuecomment-7671266493)
 - The installed start URL `/?source=pwa` advertised 104 build-time PNGs in the HTML head. A pixel scan found a centred 192 or 288 px mark in every file. The browser test checked every response, image type, pixel size and opacity, plus a 404 for an unknown filename. Chromium installed the worker without requesting any startup PNGs. The sample split prefetch contained no repeated startup links.
 - Three focused unit tests passed, including the receipt’s alignment on an odd-width screen. Two focused browser tests passed. The scale comparison uses the iPhone 11 and 11 Pro Max profiles at 414 × 896 CSS pixels. Playwright’s XR preset used 3×, so it could not exercise the 2× case.
 - In Linux WebKit 26.6 the rendered media queries matched one file in each of 156 combinations (26 screen profiles, two system appearances and three screen arrangements including both landscape axis conventions). From the app URL, WebKit decoded eight iPhone 15 and iPad Pro 11 PNGs with the expected size and corner colour.

@@ -80,3 +80,9 @@ where n.nspname = 'public' and c.relkind = 'r' order by 1;
 ```
 
 Locally, `npx tsx scripts/measure-db.ts` builds a synthetic 10-person event on the **test** database (it refuses anything else), prints SQL statements, time, pool connections and JSON size for the hot operations, and purges the event afterwards.
+
+### F5 browser identity count
+
+For the [S9 measurement](sprint-s9-plan.md), the owner can run [count-unbound-actors.sql](../scripts/count-unbound-actors.sql) on its own in the SQL editor. Record only the three counts and the time of the check. A browser identity counts once when no member points to it and it has no live session. An inactive member still counts as a binding. The two subtotals show how many of these identities have Quick Split retry state and how many have none.
+
+This snapshot cannot establish whether someone ever joined a group. Recovery can move a membership to another browser, and a new identity can briefly exist before its first session. Keep cleanup separate until the owner reviews the counts and retention implications.

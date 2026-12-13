@@ -6,8 +6,6 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
-- **F5 measurement only** [claimed: chatgpt, 2026-12-13] Add an aggregate count to the owner runbook and test it with synthetic data. Cleanup stays open.
-
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
@@ -39,11 +37,12 @@ See open pull requests; each one's body names its claim.
 
 ## Before taking the remaining items
 
-- **F3 / F5:** follow the [S9 measurement gates](docs/sprint-s9-plan.md). Check QR reads and decide whether an image may outlast access by ten minutes. Establish the orphan count and ask before deleting records, including any attached Quick Split retry state.
+- **F3 / F5:** follow the [S9 measurement gates](docs/sprint-s9-plan.md). Check QR reads and decide whether an image may outlast access by ten minutes. For F5, the owner still needs to review the [browser identity counts](docs/runbooks.md#f5-browser-identity-count) and decide how to handle any attached Quick Split retry state before any cleanup.
 - **Payment and correction policy:** no deletion after payments without an explicit retention decision. Agree on who can approve a correction, how changes invalidate votes and how history is retained before replacing audited edits. Multiple funders and pooled advances are outside [v1 scope](docs/requirements.md) and need allocation rules from Yvan.
 
 ## Completed this session
 
+- **F5 measurement query only** [claimed: chatgpt, 2026-12-13] in #24 (D72h). The query returns three counts. No production measurement or cleanup was performed.
 - **iOS startup images** [claimed: chatgpt, 2026-12-13] in #23 (D75b). The Home Screen launch artwork follows system appearance and screen size. Native launch still needs a device check.
 - **Per-page script nonces** [claimed: chatgpt, 2026-12-13] in #14 (D75a). The exact pre-paint theme script remains allowed and the public offline page retains its matching policy.
 - **F6 Reason sheets** [claimed: chatgpt, 2026-12-13] in #20. Correcting a bill and undoing either kind of confirmation now use labelled sheets ([S9 follow-up](docs/sprint-s9-plan.md)).

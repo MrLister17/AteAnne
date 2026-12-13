@@ -44,6 +44,10 @@ Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` al
 - Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
 - Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
 
+### Count browser identities for F5 (2026-12-13 Manila, #24)
+
+- The [owner runbook](docs/runbooks.md#f5-browser-identity-count) now provides a read-only count of browser identities without a member or live session. It separates those with and without Quick Split retry state. Cleanup, retention and application behaviour are unchanged.
+
 ### Home Screen startup images for iPhone and iPad (2026-12-13 Manila, #23)
 
 - Hatian offers a centred receipt on the light or dark background for 26 screen sizes in portrait and landscape. The startup image follows system appearance. The first page paint still honours a saved Light or Dark choice.
