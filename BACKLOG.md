@@ -15,7 +15,7 @@ See open pull requests; each one's body names its claim.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
 - **Several funders on one receipt** and pooled advances.
-- **iOS splash screens** (`apple-touch-startup-image`) per device size.
+- **iOS splash screens** (`apple-touch-startup-image`) per device size. [claimed: chatgpt, 2026-12-13]
 
 ## Done
 
