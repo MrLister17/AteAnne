@@ -5,6 +5,7 @@ import { ServiceWorkerRegistrar } from "@/ui/pwa/ServiceWorkerRegistrar";
 import { TutorialProvider } from "@/ui/tutorial/TutorialProvider";
 import { SetupBanner } from "@/ui/pwa/SetupBanner";
 import { InstallProvider } from "@/ui/pwa/InstallProvider";
+import { startupImages } from "@/ui/pwa/startupImages";
 import { WebAnalytics } from "@/ui/analytics/WebAnalytics";
 import { ThemeSync } from "@/ui/theme/Appearance";
 import { THEME_COLOR, THEME_SCRIPT } from "@/ui/theme/theme";
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
-  other: { "mobile-web-app-capable": "yes" },
+  // Next already emits mobile-web-app-capable for appleWebApp.capable.
+  other: { "apple-mobile-web-app-capable": "yes" },
   robots: { index: false, follow: false },
 };
 
@@ -47,6 +49,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         {/* Runs while the page is parsed, so a chosen Light or Dark is on screen from the first paint. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Keep these links in the shared layout so page prefetches don't repeat the whole list. */}
+        {startupImages.map(({ file, media }) => (
+          <link key={file} rel="apple-touch-startup-image" href={`/icons/startup/${file}`} media={media} />
+        ))}
       </head>
       <body className="antialiased">
         <ThemeSync />

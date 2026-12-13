@@ -242,6 +242,7 @@ Always run the checks in [section 10](#10-tests-and-checks) before pushing.
 | **Colors / dark mode** | CSS variables at the top of `src/app/globals.css` (`--violet`, `--coral`, `--bg`, …); the dark values are listed once, in `@variant dark` inside `:root`. Keep `--bg` equal to `THEME_COLOR` in `src/ui/theme/theme.ts`, the browser bar colour |
 | **Appearance choice** (Match my phone, Light, Dark) | `src/ui/theme/theme.ts` (saved choice and the inline script that applies it before the first paint) and `src/ui/theme/Appearance.tsx` (the picker on the start screen); see D75 |
 | **App name / icon / home-screen title** | `src/app/manifest.ts`, `src/app/layout.tsx`, icons via `scripts/make-icons.mjs` then `npm run icons` |
+| **iPhone and iPad startup images** | List screen sizes in `src/ui/pwa/startupImages.ts`. The build renders the 512 px icon on each theme background in `src/app/icons/startup/[image]/route.ts` (D75b) |
 | **Auto-delete period (30 days)** | Vercel env var `EVENT_RETENTION_DAYS` (no code change) |
 | **Max people / receipts / lines** | `MAX_MEMBERS`, `MAX_RECEIPTS`, `MAX_LINES` in `src/server/aggregate/EventAggregate.ts`, plus the matching Zod limits in `src/server/validation.ts` |
 | **Rate limits** (e.g. 10 scans/hour) | `RATE_RULES` in `src/server/security/RateLimiter.ts` |
@@ -338,7 +339,7 @@ Latest results and live Groq scan results: `docs/test-report.md`. CI runs everyt
 
 **Limits (v1):** one payer per receipt; currencies only where the ECB publishes a rate (no VND, TWD, AED or SAR yet); "Show totals in" offers the event's currencies and pesos only; no bill changes after Done; someone deactivated (D76) stays deactivated, and money still owed by or to them can't be paid or confirmed in Hatian, only marked settled by the organizer once it's sorted out outside Hatian (D77), and a mark can't be undone in the app; deleting an event after payments is blocked (export instead); identity is "this browser" (no accounts); scanning accuracy on real crumpled receipts still needs checking; Groq free tier is about 2–3 scans/minute.
 
-**Ideas:** receipt scanning on the phone with no AI (Tesseract.js) as a fallback; "paste receipt text" box for iPhone Live Text; push notifications ("Mark confirmed your payment"); multiple payers per receipt; editing after payments with an audit trail; iOS splash screens.
+**Ideas** include a local Tesseract.js fallback for receipt scanning, pasting receipt text from iPhone Live Text, push notifications (“Mark confirmed your payment”), multiple payers per receipt and editing after payments with an audit trail.
 
 ---
 
