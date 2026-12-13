@@ -18,6 +18,7 @@ const taskLabels: Record<TaskView["kind"], string> = {
   fixReceipt: "Review receipt",
   pay: "Settle up",
   shareDetails: "Set payment details",
+  markSettled: "Open payment",
   doneAdding: "Open event",
   everyoneHere: "Open event",
   freeze: "Review split",
@@ -26,7 +27,7 @@ const taskLabels: Record<TaskView["kind"], string> = {
 const actionTitle = (action: HomeAction) =>
   action.kind === "reminder"
     ? `Awaiting payment from ${action.people.length === 1 ? action.people[0] : `${action.people.length} people`}`
-    : myTaskLine(action.task, () => action.counterparty ?? "someone", action.currency);
+    : myTaskLine(action.task, (id) => action.people?.[id] ?? action.counterparty ?? "someone", action.currency);
 
 function displayBalance(amount: string, currency: string) {
   const number = formatMinorNumber(BigInt(amount), currency);

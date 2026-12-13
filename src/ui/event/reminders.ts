@@ -55,6 +55,8 @@ function reminderLine(task: TaskView, name: (id: string) => string, ccy: string)
       return `Check whether ${cashAmount(task, ccy)} from ${name(task.fromId)} arrived, then confirm it or say it didn't in the app`;
     case "sortOutCash":
       return task.recordAgain ? `Record again the ${money(task.amount, ccy)} you already handed to ${name(task.withId)}, but do not hand it over again` : `Sort out the disputed ${money(task.amount, ccy)} payment with ${name(task.withId)} in the app`;
+    case "markSettled":
+      return `Check whether the ${money(task.amount, ccy)} ${name(task.fromId)} owes ${name(task.toId)} was settled outside Hatian, then mark it settled in the app`;
   }
 }
 

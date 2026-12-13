@@ -127,3 +127,10 @@ describe("manual Messenger reminders", () => {
     expect(message).not.toContain("AA-");
   });
 });
+
+describe("money with someone deactivated (D77)", () => {
+  it("reminds only the organizer to check it was settled outside Hatian before marking it", () => {
+    const rows = remindersFor(view("SETTLING", { transfers: [edge({ from: "c", to: "b", markable: true })] }));
+    expect(rows).toEqual([{ memberId: "a", name: "Mark", tasks: ["Check whether the PHP 50.01 Inactive owes Juan was settled outside Hatian, then mark it settled in the app"] }]);
+  });
+});

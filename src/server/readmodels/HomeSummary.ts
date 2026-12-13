@@ -5,7 +5,8 @@ import { eventActionGates, eventActions } from "./EventActions";
 type EventLink = { eventId: string; title: string; currency: string };
 
 export type HomeAction =
-  | (EventLink & { kind: "task"; task: Wire<Task>; counterparty: string | null })
+  /** `people` names everyone the task mentions, by member ID; `counterparty` is the first of them. */
+  | (EventLink & { kind: "task"; task: Wire<Task>; counterparty: string | null; people: Record<string, string> })
   | (EventLink & { kind: "reminder"; amount: string; people: string[] });
 
 export type HomeSummary = {
@@ -24,6 +25,7 @@ const actionPriority: Record<Task["kind"] | "reminder", number> = {
   fixReceipt: 3,
   pay: 4,
   shareDetails: 4,
+  markSettled: 4,
   doneAdding: 5,
   everyoneHere: 5,
   freeze: 5,
@@ -61,9 +63,10 @@ export function buildHomeSummary(
     const paused = event.phase === "SETTLING" && agg.hasCashOutstanding();
     const task = next.tasksFor(me.id)[0];
     if (task && (task.kind !== "pay" || !paused)) {
-      const personId = "fromId" in task ? task.fromId : "toId" in task ? task.toId : "withId" in task ? task.withId : null;
-      const counterparty = personId ? agg.member(personId).displayName : null;
-      actions.push({ ...link, kind: "task", task: toWire(task), counterparty });
+      const ids = [..."fromId" in task ? [task.fromId] : [], ..."toId" in task ? [task.toId] : [], ..."withId" in task ? [task.withId] : []];
+      const people = Object.fromEntries(ids.map((id) => [id, agg.member(id).displayName]));
+      const counterparty = ids.length ? people[ids[0]] : null;
+      actions.push({ ...link, kind: "task", task: toWire(task), counterparty, people });
     }
 
     if (event.phase === "SETTLING" && !paused) {

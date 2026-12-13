@@ -7,7 +7,7 @@ export type NextView = View["next"];
 export type TaskView = View["group"]["members"][number]["tasks"][number];
 export type WaitingView = Extract<NextView, { kind: "waiting" }>;
 
-const TASK_KINDS = new Set(["recheck", "confirmPaid", "claim", "fixReceipt", "doneAdding", "everyoneHere", "freeze", "sortOut", "confirmReceived", "shareDetails", "pay", "confirmCash", "sortOutCash"]);
+const TASK_KINDS = new Set(["recheck", "confirmPaid", "claim", "fixReceipt", "doneAdding", "everyoneHere", "freeze", "sortOut", "confirmReceived", "shareDetails", "pay", "confirmCash", "sortOutCash", "markSettled"]);
 
 export function isTask(next: NextView): next is TaskView {
   return TASK_KINDS.has(next.kind);
@@ -25,6 +25,7 @@ export function taskDestination(task: TaskView): { tab: TabId; focus: FocusTarge
     case "sortOut":
     case "confirmReceived":
     case "pay":
+    case "markSettled":
       return { tab: "money", focus: { transferId: task.transferId } };
     case "shareDetails":
       return { tab: "money", focus: { payDetails: true } };
@@ -79,6 +80,8 @@ export function taskLine(task: TaskView, name: (id: string) => string, ccy = "PH
       return `Confirm ${cashAmount(task, ccy)} from ${name(task.fromId)}`;
     case "sortOutCash":
       return task.recordAgain ? `Record the ${money(task.amount, ccy)} handed to ${name(task.withId)} again` : `Sort out the ${money(task.amount, ccy)} payment with ${name(task.withId)}`;
+    case "markSettled":
+      return `Mark the ${money(task.amount, ccy)} ${name(task.fromId)} owes ${name(task.toId)} as settled`;
   }
 }
 
@@ -121,6 +124,8 @@ export function waitingSentence(w: WaitingView, name: (id: string) => string, cc
         return `Waiting for ${who} to confirm ${cashAmount(only.task, ccy)}`;
       case "sortOutCash":
         return `Waiting for ${who} to sort out a payment`;
+      case "markSettled":
+        return `Waiting for ${who} to mark what ${name(only.task.fromId)} owes ${name(only.task.toId)} as settled`;
       case "pay":
         return only.task.returning ? `Waiting for ${who} to give money back to ${name(only.task.toId)}` : `Waiting for ${who} to pay ${name(only.task.toId)}`;
       default:

@@ -5,7 +5,7 @@
  * - their phone, recovery key and anyone acting for them lose the event at once,
  * - every receipt, claim, statement line and payment stays, by name, and no total moves,
  * - it waits while something still waits on them, and a receipt holding their money stays as it is,
- * - a payment to them can't be recorded any more, and the open money says why,
+ * - a payment to them can't be recorded any more, and the open money says why (the organizer can mark it settled, D77),
  * - racing a payment, exactly one of the two wins and the books stay consistent.
  */
 import { beforeEach, describe, expect, it } from "vitest";
@@ -402,14 +402,15 @@ describe("paying after someone is deactivated", () => {
 
     const after = await app.queries.view(f.Mark.actorId, f.eventId);
     expect(nets(after.settlement!.positions)).toEqual(nets(f.view.settlement!.positions));
-    const note = `${toJuan.from === f.Ana.memberId ? "Ana" : "Ben"} → Juan: PHP 200.00 can’t be recorded in Hatian because Juan was deactivated`;
+    const note = `${toJuan.from === f.Ana.memberId ? "Ana" : "Ben"} → Juan: PHP 200.00 can’t be paid and confirmed as usual because Juan was deactivated, so the organizer can mark it settled`;
     expect(after.gates.done!.blockers).toContain(note);
     expect(after.gates.done!.ready).toBe(false);
-    // Nobody is left with something to do in Hatian, so the wait gives the reason instead of a person.
-    expect(after.next).toEqual({ kind: "waiting", step: "pay", on: [], reasons: [note] });
+    // Nobody can pay or confirm it in Hatian anymore, so it waits on the organizer (D77), and the reason stays in "What's left".
+    const task = { kind: "markSettled", transferId: toJuan.id, fromId: toJuan.from, toId: f.Juan.memberId, amount: pesos(200) };
+    expect(after.next).toEqual(task);
     expect(after.group.reasons).toEqual([note]);
     const debtor = await app.queries.view(f.people[toJuan.from === f.Ana.memberId ? "Ana" : "Ben"].actorId, f.eventId);
-    expect(debtor.next).toEqual({ kind: "waiting", step: "pay", on: [], reasons: [note] });
+    expect(debtor.next).toEqual({ kind: "waiting", step: "pay", on: [{ memberId: f.Mark.memberId, task }], reasons: [] });
     await expect(app.events.transition(f.Mark.actorId, f.eventId, { target: "DONE", expectedFinancialVersion: after.event.financialVersion })).rejects.toThrow(/Not everything is settled/);
   });
 
@@ -417,7 +418,9 @@ describe("paying after someone is deactivated", () => {
     const ctx = await anaOwesJuan();
     await deactivate(ctx.Mark.actorId, ctx.eventId, ctx.Ana.memberId);
     const juan = await app.queries.view(ctx.Juan.actorId, ctx.eventId);
-    expect(juan.next).toEqual({ kind: "waiting", step: "pay", on: [], reasons: ["Ana → Juan: PHP 500.00 can’t be recorded in Hatian because Ana was deactivated"] });
+    const task = { kind: "markSettled", transferId: ctx.edgeId, fromId: ctx.Ana.memberId, toId: ctx.Juan.memberId, amount: pesos(500) };
+    expect(juan.next).toEqual({ kind: "waiting", step: "pay", on: [{ memberId: ctx.Mark.memberId, task }], reasons: [] });
+    expect(juan.group.reasons).toEqual(["Ana → Juan: PHP 500.00 can’t be paid and confirmed as usual because Ana was deactivated, so the organizer can mark it settled"]);
     expect(juan.settlement!.edges[0]).toMatchObject({ from: ctx.Ana.memberId, outstanding: pesos(500) });
   });
 

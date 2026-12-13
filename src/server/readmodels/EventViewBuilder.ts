@@ -4,6 +4,7 @@ import { JoinCodeCodec } from "../security/Crypto";
 import type { EventService } from "../services/EventService";
 import { RetentionPolicy } from "@/domain/event/RetentionPolicy";
 import { SettlementPlanner } from "@/domain/settlement/SettlementPlanner";
+import { MarkSettledPolicy } from "@/domain/payments/MarkSettledPolicy";
 import { toWire } from "@/domain/event/NextAction";
 import { eventActionGates, eventActions } from "./EventActions";
 import { RateService } from "../fx/RateService";
@@ -238,7 +239,7 @@ export class EventViewBuilder {
         approvals: [...agg.approvalsForCurrentVersion()],
         approvedByMe: agg.approvalsForCurrentVersion().has(me.id),
       },
-      settlement: activeSnap ? this.settlementView(agg, activeSnap, me) : null,
+      settlement: activeSnap ? this.settlementView(agg, activeSnap, me, acting) : null,
       supersededSnapshots: e.snapshots.filter((x) => x.status === "SUPERSEDED").map((x) => ({ id: x.id, financialVersion: x.financialVersion, supersededAt: x.supersededAt?.toISOString() ?? null })),
       statementHistory: e.snapshots.filter((x) => x.status === "SUPERSEDED").map((x) => ({
         id: x.id, financialVersion: x.financialVersion, policyVersion: x.policyVersion,
@@ -254,6 +255,8 @@ export class EventViewBuilder {
         decidedAt: r.decidedAt?.toISOString() ?? null,
         reversal: r.reversal ? { reason: r.reversal.reason, createdAt: r.reversal.createdAt.toISOString() } : null,
         rejectReason: r.rejectReason,
+        /** The organizer marked it settled outside Hatian (D77): nobody reported or confirmed it in the app. */
+        markedSettled: MarkSettledPolicy.isMark(r.idempotencyKey),
       })))),
       instructions: Object.fromEntries(
         instructions.map((i) => [
@@ -341,10 +344,12 @@ export class EventViewBuilder {
     });
   }
 
-  private settlementView(agg: EventAggregate, snap: SnapshotRecord, me: MemberRecord) {
+  private settlementView(agg: EventAggregate, snap: SnapshotRecord, me: MemberRecord, acting: boolean) {
     const ledger = agg.paymentLedger(snap)!;
     const returns = agg.returnEdgeIds(snap);
     const remaining = agg.remainingNets(snap.shares.map((x) => [x.memberId, x.netCentavos] as const));
+    // Only the organizer, as themselves, can mark money with someone deactivated as settled (D77).
+    const markable = !acting && agg.markSettled.canMark(me) && snap.status === "ACTIVE" ? agg.markableTransfers() : new Map<string, { amount: bigint; blockers: string[] }>();
     return {
       snapshotId: snap.id,
       financialVersion: snap.financialVersion,
@@ -356,6 +361,7 @@ export class EventViewBuilder {
       edges: ledger.edgeStates().map((st) => {
         const edge = snap.edges.find((x) => x.id === st.edge.id)!;
         const openDispute = edge.disputes.find((d) => d.status !== "RESOLVED");
+        const option = markable.get(edge.id);
         return {
           id: edge.id,
           from: edge.fromMemberId,
@@ -369,6 +375,14 @@ export class EventViewBuilder {
           settled: st.settled,
           disputed: st.disputed,
           involvesMe: edge.fromMemberId === me.id || edge.toMemberId === me.id,
+          /**
+           * For the organizer, not while acting for someone (D77): someone in
+           * this transfer was deactivated and money is left, so it can be
+           * marked settled outside Hatian. `amount` is what's left and goes
+           * back with the request; `blockers` says what must happen first
+           * (empty when it can be marked now). Null for everyone else.
+           */
+          markSettled: option ? { amount: s(option.amount), blockers: option.blockers } : null,
           reports: edge.reports.map((r) => ({
             id: r.id,
             /** Credit in the settle-up currency. */
@@ -385,6 +399,8 @@ export class EventViewBuilder {
             createdAt: r.createdAt.toISOString(),
             decidedAt: r.decidedAt?.toISOString() ?? null,
             reversal: r.reversal ? { reason: r.reversal.reason, createdAt: r.reversal.createdAt.toISOString() } : null,
+            /** The organizer marked it settled outside Hatian (D77): nobody reported or confirmed it in the app. */
+            markedSettled: MarkSettledPolicy.isMark(r.idempotencyKey),
           })),
           dispute: openDispute
             ? { id: openDispute.id, status: openDispute.status, version: openDispute.version, senderChoice: openDispute.senderChoice, recipientChoice: openDispute.recipientChoice, rejectedReportId: openDispute.rejectedReportId }
