@@ -1,5 +1,84 @@
 # Test report
 
+## Deactivating someone with money in the event, D76 (2026-12-13 Manila)
+
+Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), branch `claude/deactivate-member`. Synthetic data only; no production data was touched.
+
+After merging main (through #16, #18 and #21) into the branch: typecheck, 420 unit tests, 158 integration tests, the production build and all 120 Chromium cases passed, including the accessibility scan of People at both phone sizes. The deactivation branch's own refresh handling was dropped because #12 already clears the screen on 401, 403 and 404.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:reference` | Passed |
+| `npm run lint` | No errors (one warning, in a local-only Playwright config that isn't committed) |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 28 files, 394 passed (376 before, plus 14 in `deactivation-policy.test.ts` and 4 in `next-action.test.ts`) |
+| `npm run test:integration` | 26 files, 157 passed (139 before, plus 18 in `deactivation.test.ts`) |
+| `npm run build` | Passed; the new route `/api/events/[eventId]/members/[memberId]/deactivate` is listed |
+| Browser tests, local Chromium on port 3100 | Full suite 105 passed in 4.6 min (99 before, plus the 3 cases of `deactivate.spec.ts` on iPhone 15 and on 360 px Android); `accessibility.spec.ts` passed unchanged |
+
+- **Integration (`deactivation.test.ts`).** Through the real route: acting for a guest 400, an unconfirmed body 400, no session 401, a member who isn't a manager 403, the organizer 200. Access: the deactivated person's own signed-in session gets 404 on the event and on Activity, and their writes fail; joining again from the same browser gets 403 `member_inactive`; their recovery key gets 410 `member_inactive`; nobody can act for a deactivated guest or show their key; their other events still open. Money: calculation, balances and export are deep-equal before and after, an accepted equal share stays theirs through the freeze, and an item receipt they never answered doesn't hold up the freeze. What waits: the exact blocker wording, in the 409 and in the view, then deactivation once it's resolved. Held receipts refuse edit and delete, others don't. Paying: a report to them gets 409 `recipient_inactive`, cash to them is refused, other payments go through, and the Done check names the open money.
+- **Racing a payment.** One test holds the event row lock in a separate transaction so both orders happen for certain: deactivation first makes the payment report fail with `recipient_inactive` and writes no report; the report first makes deactivation fail with `deactivation_blocked` and leaves the person active. A free race, run three times, lets exactly one through each time. Deactivating someone while two other people settle up lets both through with no net amount moving.
+- **Mutation check.** With the recipient guard and the blocker list switched off by hand, 5 of the 18 integration tests failed; both were restored and the file passed again.
+- **Browser (`deactivate.spec.ts`).** An admin sees Deactivate only for a guest; the organizer first sees what's waiting (unfinished claims), then the confirmation with its checkbox, then **Inactive** in People and the line in Activity. The deactivated person's open page shows "You can’t open this event here" on its next refresh and after reloading, and the receipt they claimed from shows as locked to the organizer with no Edit, Correct or Delete. Touch targets of 44 px or more, no sideways scrolling, and axe (WCAG 2.2 AA tags) in light and dark mode for both sheet states.
+
+
+
+## Accessibility test waits and PR-only merge note (2026-12-13 Manila)
+
+- Full browser suite on a fresh production build: 114 passed in 4.6 min (iPhone 15 and 360 px Android, including the accessibility spec at both sizes). `feedback.spec.ts` four times over: 56 passed. An earlier local run against a build left over from before #12 failed every denied-refresh case, which is why the fresh build matters.
+
+## Build and test tooling updates, #18 (2026-12-13 Manila)
+
+- `npm audit` before: 11 findings (1 critical `cross-spawn`, 3 high in the Prisma CLI's `effect`, 7 moderate `minimatch`/`typescript-eslint`). After `npm audit fix` without `--force`: 3 high, all the same `effect` chain under `prisma`.
+- Only `package-lock.json` changed. Lint (no errors), typecheck, 378 unit tests, 140 integration tests and the production build passed.
+
+## Appearance (Match my phone, Light or Dark), D75 (2026-12-13 Manila)
+
+Local, Node 22.23.5, PostgreSQL 16.15 (isolated test database), Next 16.4.6, React 19.3.1, Chromium through Playwright 1.63.0, branch `claude/theme-colour`. No production data was touched.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:reference` | Passed |
+| `npm run lint` | No errors (one warning, in a local-only Playwright config that isn't committed) |
+| `npm run typecheck` | Passed |
+| `npm run test:unit` | 28 files, 400 passed (376 before, plus 24 in `theme.test.ts`) |
+| `npm run test:integration` | 23 files, 135 passed |
+| `npm run build` | Passed |
+| Browser tests, local Chromium on port 3100 | `theme`, `layout` and `home` together 29 passed (the 3 new `theme.spec.ts` tests on the iPhone project, `layout` and `home` on iPhone and 360px Android). `screens` (review screenshots, desktop light and dark, phone dark) 1 passed. The full suite was not run |
+| Accessibility, by hand | axe-core 4.14.0 (already installed as a dependency of a dependency) on the start screen at 360px, WCAG 2.0, 2.1 and 2.2 A and AA rules, on a light and a dark phone with each of Match my phone, Light and Dark: no violations in any of the 6. A temporary local spec, not committed; `tests/e2e/accessibility.spec.ts` wasn't in this tree |
+| Built output, by hand | The theme script is in `<head>` after the stylesheet and before `<body>`. The built CSS has the light tokens, then the phone-dark rule (skipped with `data-theme="light"`), then the `data-theme="dark"` rule, with the same dark values as before |
+| The tests catch a broken script | Changing the script to add its meta last instead of first made 3 theme unit tests fail; then restored |
+
+## Correction and reversal sheets, F6 (2026-12-13 Manila)
+
+- The two phone projects exercised Escape and restored focus, no write on cancel, short reason validation, a 409 with the draft intact and a successful retry on a synthetic bill.
+- Undid a PHP 10.00 return confirmation and checked PHP 50.00 was again outstanding. Undid Tess’s THB 5,000.00 handoff and compared the original shares, remaining balances and transfer amounts with the new settlement. The sender could not undo the recipient’s confirmation.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 browser tests passed. Real phones, physical payment transfers and private production records were not tested.
+
+## Recovering a retried Quick Split (2026-12-13 Manila)
+
+- With synthetic events, dropped the successful save reply and the first confirmed replacement reply. Verified a single split, no key on replay, no rotation on cancel, no old-key advice after an uncertain response and a 409 before a fresh confirmation. The new key recovered the original member from a second browser.
+- Two replacements with the same version tag race under the event lock. Only one succeeds and a delayed attempt cannot supersede it. No live key or user data was used.
+- Reference, lint, typecheck, 378 unit tests, 140 integration tests, production build and 107 Chromium tests at both phone sizes passed.
+
+## Giving money back, F8 (2026-12-13 Manila)
+
+- The correction browser test starts with a confirmed PHP 50.00, corrects the dinner, checks “Give back” on Home and Pay and verifies that the original payment is still in history. A PHP 10.00 pending return hides the QR action and shows the sent amount. After confirmation the app shows only PHP 40.00 left.
+- Pure tests cover direct returns, cash and routed transfers, previous returns, mixed debt and the pause while cash is unresolved. Synthetic data only, not a pilot user study.
+- Reference, lint, types, 378 unit tests, 139 integration tests, production build and 105 Chromium tests at both phone sizes passed.
+
+## Denied refresh (2026-12-13 Manila)
+
+- Cleared an isolated browser’s synthetic session and pressed Refresh. Before: HTTP 401 with the event heading still visible. After: the event disappeared and the no-access screen replaced it.
+- iPhone 15 and Android 360 px checks cover that real local 401 and intercepted 403/404 responses, including restoring an identical answer after access returns. Offline and server-error cases still pass.
+- With #9, #11 and Claude’s #10: reference, lint, typecheck, 376 unit tests, 139 integration tests, production build and 105 Chromium tests passed. No production session or record was touched.
+
+## Actor write budget, F4 (2026-12-13 Manila)
+
+- Local production build with limits on: one synthetic user created an event, then edited their name 121 times. Before: 121 successful edits in 1.7 s. After: 119 successful edits and two 429s, with the event still readable. No live writes.
+- Integration cases cover concurrent requests at the threshold, guest and session sharing, separate people, reset, Retry-After, read availability and one charge per request.
+- Reference, lint, types, 376 unit and 139 integration tests, the production build and 95 Chromium cases (iPhone 15 and 360 px Android) passed. An earlier Android polling assertion timed out on the original base with rate limits disabled; all 93 browser cases passed unchanged on a full rerun.
+
 ## On-demand Activity, F2b (2026-12-13 Manila)
 
 - Node 22.24, PostgreSQL 16.16, local production build, synthetic data. Reference, lint and typecheck passed. 376 unit tests, 137 integration tests, the production build and 95 Chromium browser cases (iPhone 15 emulation and 360 px Android) passed.
@@ -694,3 +773,9 @@ Run with `npx tsx scripts/try-scan.ts <image>` against Groq's API with the owner
 - Restore rehearsal used dev data without snapshots or images.
 - Screen-reader walkthrough (labels and roles are tested automatically; no VoiceOver/TalkBack session).
 - Any real-world payments, research or pilot outcomes: none have happened.
+
+## Accessibility check (D74, 2026-12-13 Manila)
+
+- Local Chromium, production build, isolated test database: the new accessibility spec passed in light and dark mode (4 tests). Its first run found one problem, roster rows whose names left out their visible text, now fixed.
+- Full browser suite after the fix: 96 passed (94 before plus the new spec in two modes). Lint and types clean.
+- axe-core checks what can be measured automatically. It doesn't replace trying the app with VoiceOver on a real iPhone.

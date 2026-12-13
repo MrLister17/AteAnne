@@ -10,12 +10,66 @@ Dates are Asia/Manila. Versions 0.1.0–0.4.0 were given numbers afterwards from
 
 ## Unreleased
 
+### Deactivate someone who has money in the event (2026-12-13 Manila) · branch `claude/deactivate-member`
+
+Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` already existed), and an event with nobody deactivated calculates exactly as before.
+
+- **People → a person → Deactivate.** Offered once someone can't simply be removed: they paid for, claimed from or answered a receipt, or everyone's here. The organizer can deactivate anyone but themselves; an admin only people added without a phone; nobody while acting for someone, and not in a Done event. The sheet says what changes and asks to tick "I understand this can’t be undone". While something still waits on the person (confirming a receipt they paid, an equal share, unfinished or outdated claims, a receipt of theirs that doesn't add up, a payment waiting for a decision), it lists that instead of offering the button. The person then shows as **Inactive**, and Activity says who deactivated whom.
+- **Access ends at once.** Their phone, their recovery key and anyone acting for them lose this event; their other events are untouched. A screen they still have open switches to "You can’t open this event here" on its next refresh (also after being removed, or when the event is deleted).
+- **The money stays exactly as it was.** Every receipt, item, share, payment and export row keeps their name and keeps counting, and an equal share they accepted stays theirs. A receipt they paid for or claimed from can no longer be edited or deleted. Money they owe or are owed stays on the bill but can't be recorded in Hatian, and Pay and the Done check say so ("Ana → Juan: PHP 500.00 can’t be recorded in Hatian because Juan was deactivated"). How such money is closed out is an open question for the owner (D76).
+- **API.** `POST /api/events/:eventId/members/:memberId/deactivate` with `{ "confirmed": true }` returns `{ phase }` (it can freeze the bill when that person was the last one waited on). Errors: 409 `deactivation_blocked` with `blockers`, 409 `cannot_deactivate_owner` or `event_done`, 403 `not_manager` or `owner_only`, 400 `acting_not_supported`. New elsewhere: 409 `receipt_locked` (edit or delete), 409 `recipient_inactive` (payment report), 409 `member_inactive` (a guest's access key), and in the view `members[].deactivationBlockers`, `receipts[].lockedBy` and `receipts[].splitMemberIds`.
+- **Checks.** Reference, lint, types, 394 unit tests (28 files) and 157 integration tests (26 files), the production build and all 105 Chromium cases (iPhone 15 and 360 px Android, `accessibility.spec.ts` included) passed locally. New: 18 unit tests, 18 integration tests (`deactivation.test.ts`, including a payment report racing the deactivation in both orders) and 6 browser cases (`deactivate.spec.ts`). See [`docs/test-report.md`](docs/test-report.md).
+
+### Steadier accessibility checks and PR-only merges (2026-12-13 Manila) · branch `claude/review-followups`
+
+- From ChatGPT's reviews of #8 and #10. The accessibility browser test now waits for the tab to be the current one and for its own heading to show, then for animations to finish, instead of fixed 300 and 400 ms pauses, so a slow tab switch can't scan the previous screen.
+- The accessibility test also runs on the 360 px Android project, not only iPhone 15.
+- `CLAUDE.md` now says to merge through GitHub pull requests once checks pass and never push to `main`, matching `AGENTS.md`.
+- The denied-refresh browser test (from #12) stubs the event request on the browser context instead of the page, because once the service worker controls the page Chromium can send requests past a page-level stub. It failed that way once in #19's checks.
+
+### Build and test tooling updates (2026-12-13 Manila, #18)
+
+- Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
+- Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
+
+### Appearance: Match my phone, Light or Dark (2026-12-13 Manila) · branch `claude/theme-colour`
+
+Decision **D75**. No migration, server or money-rule change. New UI copy: the Appearance group with Match my phone, Light and Dark.
+
+- **Pick a theme on this phone.** The start screen (`/`) now ends with an Appearance choice, just above the line about money moving outside the app: Match my phone (the default), Light or Dark. It applies to every screen. The choice is kept on the device only (`localStorage` key `ateanne:theme`) and never sent to the server; Match my phone stores nothing.
+- **No flash of the wrong theme.** A tiny script in the root layout's `<head>` applies a saved Light or Dark while the page is still being parsed, so the first paint is already right, and Light wins even when the phone is in dark mode.
+- **The browser bar, form controls and scrollbars match.** A chosen theme puts its own `theme-color` meta in front of the two per-scheme ones, and `color-scheme` follows the theme. Match my phone keeps working with no script at all.
+- **One dark token list.** `globals.css` now defines Tailwind's `dark` variant as "phone dark unless Light was chosen, or Dark chosen", and the dark tokens are written once instead of twice. `dark:` utilities follow the choice too.
+- **A real radio group.** The picker is the new `SegmentedChoice` in `src/ui/components/ui.tsx`: native radios in a labelled radio group, so screen readers say "radio button, 1 of 3" and arrow keys move the choice; each option is at least 44 px tall and the three fit one row at 360 px.
+- **Content-Security-Policy unchanged.** `script-src` already allows inline scripts, and adding a hash now would make browsers ignore `'unsafe-inline'` and block Next's own inline scripts. A unit test fails the day a hash or nonce is added without the theme script's hash.
+- **Checks.** Reference, lint, typecheck, 400 unit, 135 integration, build and 30 browser tests passed locally, and an axe-core WCAG 2.2 A/AA scan of the start screen found no issues with any choice on a light or dark phone. See [test report](docs/test-report.md).
+
+### Keep a correction reason while resolving an error (2026-12-13 Manila, #20)
+
+- The bill organizer and a payment recipient can review what will change before they confirm. The sheet keeps the reason if the server refuses the request. Cancelling makes no change.
+
+### Recover after a retried Quick Split save (2026-12-13 Manila, #17)
+
+- If the first save succeeds but its reply is lost, the retry no longer sends you to People to replace your recovery key. Keep your existing key or explicitly replace it where you are. A stale replacement asks again rather than silently invalidating another key.
+
+### Explain a return after a correction (2026-12-13 Manila, #13)
+
+- When you owe money back to someone who overpaid you, Home, Pay and reminders now say “Give back”. A pending return shows how much was sent, without offering the same QR payment again.
+
+### Hide private event details after a denied refresh (2026-12-13 Manila, #12)
+
+- If a refresh says the session or access is gone, the phone now clears the event and the open person sheet. Network interruptions still keep the last view with a warning.
+
+### Limit repeated changes across events (2026-12-13 Manila, #11)
+
+- Actions by the same account now share a 120-request, one-minute write limit, including actions on behalf of guests. A blocked write returns 429 with the wait time. Checks for particular actions still apply, and reads remain available.
+
 ### People → Activity on demand (2026-12-13 Manila, #9)
 
 - The event screen no longer queries or downloads recent actions on every refresh. Open Activity to see the latest 40, newest first. Closing the sheet stops its refreshes.
 - Activity checks membership and guest authority before returning a list or 304. No schema, ledger, payment or retention change.
 
-### Event screen refresh skips unchanged views (2026-12-12 Manila) · branch `improve/event-view-etag`
+### Event screen refresh skips unchanged views (2026-12-12 Manila) · merged to `main` (#7)
 
 Decision **D73**. No migration, money-rule or UI copy change.
 
@@ -24,6 +78,11 @@ Decision **D73**. No migration, money-rule or UI copy change.
 - **The server still builds the view.** A cheaper version check that skips loading the event was considered and left out (see D73): the view also changes with exchange rates, the date and writes that don't touch the event row, and a stale screen is worse than extra load.
 - **Other routes can opt in.** `route(handler, { etag: true })` in `src/server/http/route.ts`, read on the phone with `api.getIfChanged`. Only the event view uses it so far.
 - **Checks.** Reference, lint, typecheck, 376 unit, 135 integration, build and 93 browser tests passed locally. See [test report](docs/test-report.md).
+
+### Accessibility check on every main screen (2026-12-13 Manila) · branch `claude/accessibility-checks`
+
+- **New browser test.** `tests/e2e/accessibility.spec.ts` runs axe-core's WCAG 2.2 A and AA rules on Home, the sample split, quick split, Start, Join, Recover, Offline and Not found, and on an event's Home, Receipts, Claim and People during Add & claim and Home and Pay during Pay, in light and dark mode. Any violation fails the test with the rule and the element (D74).
+- **Fixed.** People's roster rows were named only "View Lola", hiding the visible "(you)" and status text from screen readers and voice control (WCAG 2.5.3). The name now comes from the visible text with a hidden "View " in front.
 
 ## Ready for many people at once (2026-12-12 Manila) · merged to `main` and deployed
 

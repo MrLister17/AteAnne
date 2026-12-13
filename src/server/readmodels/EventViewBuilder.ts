@@ -127,11 +127,18 @@ export class EventViewBuilder {
         isGuest: m.managed,
         isMe: m.id === me.id,
         referenced: agg.memberReferenced(m.id),
+        /**
+         * For the organizer (anyone) or an admin (guests), not while acting for
+         * someone: what still has to happen before this person can be
+         * deactivated (D76); empty when it can happen now. Null for everyone else.
+         */
+        deactivationBlockers: !acting && m.active && e.phase !== "DONE" && agg.deactivation.canDeactivate(me, m) ? agg.deactivationBlockers(m.id) : null,
       })),
       receipts: e.receipts.map((r) => {
         const rec = agg.reconciliation(r);
         const rate = agg.receiptRate(r);
         const foreign = r.currency !== e.currency;
+        const lockedBy = agg.inactiveHolders(r).map((m) => m.id);
         return {
           id: r.id,
           label: r.label,
@@ -148,9 +155,13 @@ export class EventViewBuilder {
           payable: s(r.payableCentavos),
           equalSplit: r.equalSplit,
           participantMemberIds: r.participantMemberIds.length ? r.participantMemberIds : null,
+          /** Equal split only: who shares it, which keeps a deactivated person who accepted (D76). */
+          splitMemberIds: r.equalSplit ? agg.equalSplitMembers(r) : null,
+          /** Deactivated people whose money is on this receipt; while any are, it can't be edited or deleted (D76). */
+          lockedBy,
           version: r.version,
           imageAssetId: r.imageAssetId,
-          canEdit: e.phase === "COLLECTING" && !e.cancelled && (r.authorMemberId === me.id || isOwner),
+          canEdit: e.phase === "COLLECTING" && !e.cancelled && (r.authorMemberId === me.id || isOwner) && lockedBy.length === 0,
           fundingAcknowledged: agg.fundingAcknowledged(r),
           reconciliation: {
             grossItems: s(rec.grossItems),
@@ -332,6 +343,7 @@ export class EventViewBuilder {
 
   private settlementView(agg: EventAggregate, snap: SnapshotRecord, me: MemberRecord) {
     const ledger = agg.paymentLedger(snap)!;
+    const returns = agg.returnEdgeIds(snap);
     const remaining = agg.remainingNets(snap.shares.map((x) => [x.memberId, x.netCentavos] as const));
     return {
       snapshotId: snap.id,
@@ -349,6 +361,7 @@ export class EventViewBuilder {
           from: edge.fromMemberId,
           to: edge.toMemberId,
           amount: s(edge.amountCentavos),
+          ...(returns.has(edge.id) ? { returning: true } : {}),
           verified: s(st.verified),
           pending: s(st.pending),
           outstanding: s(st.outstanding),

@@ -58,6 +58,8 @@ export const recoverSchema = z.object({
 
 export const addGuestSchema = z.object({ displayName, intent: intent.default("WILL_PAY_ONLY") });
 export const setAdminSchema = z.object({ isAdmin: z.boolean() });
+/** Deactivating someone can’t be undone, so the request must say it was confirmed (D76). */
+export const deactivateMemberSchema = z.object({ confirmed: z.literal(true) }).strict();
 
 export const updateMeSchema = z.object({
   displayName: displayName.optional(),

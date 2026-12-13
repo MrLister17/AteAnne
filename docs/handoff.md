@@ -1,6 +1,44 @@
 # Handoff
 
-_Last updated: 2026-12-13 Manila (D72b)_
+_Last updated: 2026-12-13 Manila (D76)_
+
+## Deactivating someone with money in the event (D76, branch `claude/deactivate-member`)
+
+- Server: `EventService.deactivateMember` (route `POST /api/events/:id/members/:memberId/deactivate`, `ctx.actor()` so never while acting), rules in `src/domain/event/DeactivationPolicy.ts`, facts gathered by `EventAggregate.deactivationBlockers`. It only flips `Member.active` (plus admin off and recovery expiry) inside `inEvent`, audits `member.deactivated`, then `advanceIfReady` (it can freeze the bill when that person was the last one waited on). No migration: `Member.active` already existed and every membership lookup already required it.
+- `actorId` and `recoveryHash` are kept on purpose: the same browser then gets 403 "Your access to this event was deactivated" on join, and the key gets 410 instead of "not valid". Sessions are per browser, so they are not revoked; other events keep working.
+- Held receipts (inactive payer or inactive current claims) refuse edit and delete in `ReceiptService.update`/`remove`; reports to an inactive recipient are refused in `PaymentService.report`. View fields: `members[].deactivationBlockers` (null unless this viewer may deactivate that person), `receipts[].lockedBy`, `receipts[].splitMemberIds`. `NextActions` takes `payBlockers` so a Pay screen with only money owed to or by someone deactivated explains why instead of naming nobody.
+- A deactivated or removed phone (or a deleted event) shows "You can’t open this event here" on the next refresh: that comes from the denied-refresh handling in `EventApp.fetchView` that ChatGPT's #12 added, so deactivation needed no client change of its own there.
+- Open for the owner, not built: closing out money owed by or to someone deactivated (no reactivation, and the organizer can't record it for them, so the event can't reach Done and is deleted after 30 days); whether a held receipt should ever be correctable; whether other people's claim changes on a held receipt should be blocked. See D76.
+
+## Appearance: Match my phone, Light or Dark (D75, unreleased)
+
+- The picker is at the bottom of the start screen (`src/app/page.tsx`), built from the new `SegmentedChoice` radio group in `src/ui/components/ui.tsx`. Reuse it for any other one-of-a-few choice; keep `.segmented > button[aria-pressed]` for on/off pairs.
+- `src/ui/theme/theme.ts` holds the pure logic (no React, so the server layout imports it): the storage key `ateanne:theme`, `applyThemeChoice`, and `THEME_SCRIPT`, the inline `<head>` script. If you change one of the last two, change the other: `tests/unit/theme.test.ts` runs both on the same saved values and compares the results.
+- `src/ui/theme/Appearance.tsx` has the picker and `ThemeSync`, rendered once in the root layout and in `global-error.tsx`. It puts the choice back when React resets `<html>` or `<head>` (the development remount, or a client render of the whole page after an error) and follows other tabs.
+- Dark tokens live once, in `@variant dark` inside `:root` in `globals.css`. Change them there; the custom `dark` variant at the top of the file expands them for both the phone's dark mode and a chosen Dark. Keep `--bg` equal to `THEME_COLOR` in `theme.ts` (a unit test checks it) so the browser bar matches the page.
+- The chosen theme's `theme-color` meta is spelled `rgb()` on purpose: React 19 adopts an existing `<meta>` with the same name and content when it mounts the layout's metas, and could remove ours. Don't "tidy" it to hex.
+- If the Content-Security-Policy moves to nonces or hashes (backlog item "Stricter Content Security Policy"), add the theme script's `sha256` hash to `script-src`; the CSP test in `tests/unit/theme.test.ts` prints the exact value. A hash also works on statically rendered pages such as the start screen, where a per-request nonce can't be added.
+- Not checked from this session: iOS Safari and Android Chrome on real phones (the browser bar colour in particular), and `global-error.tsx` when it is rendered on the server, where a chosen theme may show only after the page loads.
+
+## Reason sheets (D72g)
+
+- Bill correction keeps the original financial version. Both ordinary and cash payment reversals keep their original IDs. If a version changes, reopen the sheet only after checking the updated bill. See the [session note](handoff/2026-12-13-chatgpt.md) for outstanding decisions.
+
+## Quick Split retry (D72f)
+
+- A saved split is never duplicated to get another key. If a key’s reply is lost, stay in the original browser until the replacement is saved. No automatic retries of key rotation, schema changes or persistent plaintext keys.
+
+## Return wording (D72e)
+
+- “Give back” is a display hint on an existing transfer, not a different payment type. Wait for confirmation before following up on a partial return. Keep the original payment history and verify the language with a group.
+
+## Denied refresh (D72d)
+
+- Opening an event, losing access, then refreshing must not leave its balances visible. A transient error can still show the previous authorized view with a warning. This is not a promise of instant revocation while the phone is offline.
+
+## Actor write budget (D72c)
+
+- `route.ts` counts actor-bound mutations once. Keep admission outside transactions. Anonymous join and recovery guesses still use their IP budgets before creating an identity. Observe real 429s before tuning limits.
 
 ## People → Activity (D72b)
 

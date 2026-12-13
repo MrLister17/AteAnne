@@ -6,6 +6,8 @@ import { ReconciliationResult, ReceiptReconciler } from "@/domain/receipt/Receip
 import type { ReceiptInput } from "@/domain/receipt/types";
 import { PermissionError } from "@/domain/errors";
 import { GuestPolicy } from "@/domain/event/GuestPolicy";
+import { DeactivationPolicy, type DeactivationPayment } from "@/domain/event/DeactivationPolicy";
+import { EqualReceiptSplit } from "@/domain/receipt/EqualReceiptSplit";
 import { CorrectionLedger } from "@/domain/settlement/CorrectionLedger";
 import { formatMinor } from "@/domain/money/Currency";
 import { DayRates, ExchangeRate, rateFromDay } from "@/domain/fx/ExchangeRate";
@@ -134,6 +136,11 @@ export class EventAggregate {
     return new GuestPolicy(this.record.ownerMemberId);
   }
 
+  /** Who may end whose access, and what must be finished first (D76). */
+  get deactivation(): DeactivationPolicy {
+    return new DeactivationPolicy(this.record.ownerMemberId);
+  }
+
   /** Organizer, or an admin: may add guests and act for them. */
   canManageGuests(memberId: string): boolean {
     return this.guests.canManageGuests(this.member(memberId));
@@ -167,9 +174,72 @@ export class EventAggregate {
 
   // ---- receipts ----------------------------------------------------------
 
-  /** Item receipts and legacy equal splits still need an answer from the whole active roster. */
+  /** In a receipt's split: named in it, or anyone when it names nobody (the whole roster). */
+  private includes(r: ReceiptRecord, memberId: string): boolean {
+    return !r.participantMemberIds.length || r.participantMemberIds.includes(memberId);
+  }
+
+  /** Who must answer a receipt: item receipts and legacy equal splits still need the whole active roster. */
   receiptParticipants(r: ReceiptRecord): MemberRecord[] {
-    return this.activeMembers().filter((m) => !r.participantMemberIds.length || r.participantMemberIds.includes(m.id));
+    return this.activeMembers().filter((m) => this.includes(r, m.id));
+  }
+
+  /** People with claims for the receipt's current version. */
+  currentClaimants(r: ReceiptRecord): Set<string> {
+    return new Set(r.lines.flatMap((l) => l.claims.filter((c) => c.receiptVersion === r.version).map((c) => c.memberId)));
+  }
+
+  /**
+   * Who shares an equal-split receipt (D45): everyone active in it, plus anyone
+   * deactivated after accepting, who keeps that share (D76).
+   */
+  equalSplitMembers(r: ReceiptRecord): string[] {
+    const claimed = this.currentClaimants(r);
+    return new EqualReceiptSplit().sharers(
+      this.record.members.filter((m) => this.includes(r, m.id)).map((m) => ({ id: m.id, active: m.active, accepted: claimed.has(m.id) })),
+    );
+  }
+
+  /** Deactivated people whose money is on this receipt (D76): while they are, it can't be edited or deleted. */
+  inactiveHolders(r: ReceiptRecord): MemberRecord[] {
+    const inactive = new Set(this.record.members.filter((m) => !m.active).map((m) => m.id));
+    if (!inactive.size) return [];
+    return this.deactivation.holders({ payerId: r.payerMemberId, currentClaimantIds: [...this.currentClaimants(r)] }, inactive).map((id) => this.member(id));
+  }
+
+  /** What still waits on this person before their access can end (D76), worded for the organizer. */
+  deactivationBlockers(memberId: string): string[] {
+    const person = this.member(memberId);
+    const name = (id: string) => this.member(id).displayName;
+    const involves = (from: string, to: string) => from === memberId || to === memberId;
+    const receipts = this.record.receipts.map((r) => {
+      const claims = r.lines.flatMap((l) => l.claims).filter((c) => c.memberId === memberId);
+      const pays = r.payerMemberId === memberId;
+      const currentClaims = claims.some((c) => c.receiptVersion === r.version);
+      return {
+        label: r.label,
+        pays,
+        fundingConfirmed: this.fundingAcknowledged(r),
+        reconciled: pays || currentClaims ? this.reconciliation(r).reconciled : true,
+        equalSplit: r.equalSplit,
+        included: this.includes(r, memberId),
+        answer: this.currentAck(r, memberId)?.kind ?? null,
+        currentClaims,
+        staleClaims: claims.some((c) => c.receiptVersion !== r.version),
+      };
+    });
+    const payments: DeactivationPayment[] = [];
+    for (const snap of this.record.snapshots) {
+      for (const e of snap.edges) {
+        if (!involves(e.fromMemberId, e.toMemberId)) continue;
+        if (e.reports.some((r) => r.status === "REPORTED")) payments.push({ from: name(e.fromMemberId), to: name(e.toMemberId), state: "pending" });
+        if (e.disputes.some((d) => d.status !== "RESOLVED")) payments.push({ from: name(e.fromMemberId), to: name(e.toMemberId), state: "disputed" });
+      }
+    }
+    const cash = this.cashOutstanding();
+    for (const c of cash.pending) if (involves(c.senderMemberId, c.recipientMemberId)) payments.push({ from: name(c.senderMemberId), to: name(c.recipientMemberId), state: "pending" });
+    for (const c of cash.disputed) if (involves(c.senderMemberId, c.recipientMemberId)) payments.push({ from: name(c.senderMemberId), to: name(c.recipientMemberId), state: "disputed" });
+    return this.deactivation.blockers({ name: person.displayName, receipts, payments });
   }
 
   /** Domain input for a receipt, counting only claims for its current version. */
@@ -180,7 +250,7 @@ export class EventAggregate {
       payerId: r.payerMemberId,
       payable: r.payableCentavos,
       ...(r.currency !== this.currency ? { conversion: { currency: r.currency, day: this.receiptDay(r), rate: this.receiptRate(r) } } : {}),
-      ...(r.equalSplit ? { equalSplit: { memberIds: this.receiptParticipants(r).map((m) => m.id) } } : {}),
+      ...(r.equalSplit ? { equalSplit: { memberIds: this.equalSplitMembers(r) } } : {}),
       lines: r.lines.map((l) => ({
         id: l.id,
         position: l.position,
@@ -246,8 +316,8 @@ export class EventAggregate {
     for (const r of this.record.receipts) {
       const rec = this.reconciliation(r);
       for (const issue of rec.issues) blockers.push(`${r.label}: ${issue.message}`);
+      // A deactivated payer's confirmed funding still counts (D76); deactivation waits for that confirmation.
       const payer = this.member(r.payerMemberId);
-      if (!payer.active) blockers.push(`${r.label}: the payer is no longer on the roster`);
       if (!this.fundingAcknowledged(r)) blockers.push(`${r.label}: ${payer.displayName} has not confirmed paying ${formatMinor(r.payableCentavos, r.currency)}`);
     }
     return { ready: blockers.length === 0, blockers };
@@ -312,6 +382,21 @@ export class EventAggregate {
       .filter((r) => r.status === "VERIFIED" && !r.reversal)
       .map((r) => ({ from: edge.fromMemberId, to: edge.toMemberId, amount: r.amountCentavos, source: "edge" as const, reportId: r.id }))));
     return [...edges, ...this.effectiveCash()];
+  }
+
+  /** Only earlier statements count: paying a return in parts must not change its label. */
+  returnEdgeIds(snapshot: SnapshotRecord): Set<string> {
+    if (this.record.snapshots.length < 2) return new Set();
+    const current = new Set(snapshot.edges.flatMap((e) => e.reports.map((r) => r.id)));
+    const carried = this.confirmedTransfers().filter((p) => p.source !== "edge" || !current.has(p.reportId));
+    const raw = new Map(snapshot.shares.map((s) => [s.memberId, s.netCentavos]));
+    const ledger = new CorrectionLedger();
+    const returns = new Set<string>();
+    for (const e of snapshot.edges) {
+      const edge = { from: e.fromMemberId, to: e.toMemberId, amount: e.amountCentavos };
+      if (ledger.isReturn(edge, raw, carried)) returns.add(e.id);
+    }
+    return returns;
   }
 
   // ---- event-level cash (D64) --------------------------------------------
@@ -412,17 +497,39 @@ export class EventAggregate {
     return new Date(Math.max(...times.map((t) => t.getTime())));
   }
 
+  /**
+   * Open transfers on the active statement with someone deactivated in them
+   * (D76): nobody can report or confirm those payments in Hatian anymore, so
+   * the money stays owed and the event can't reach Done.
+   */
+  deactivatedTransferNotes(): { edgeId: string; note: string }[] {
+    const snapshot = this.activeSnapshot();
+    if (!snapshot) return [];
+    const notes: { edgeId: string; note: string }[] = [];
+    for (const s of this.paymentLedger(snapshot)!.edgeStates()) {
+      if (s.outstanding <= 0n) continue;
+      const gone = [s.edge.from, s.edge.to].map((id) => this.member(id)).find((m) => !m.active);
+      if (!gone) continue;
+      notes.push({
+        edgeId: s.edge.id,
+        note: `${this.member(s.edge.from).displayName} → ${this.member(s.edge.to).displayName}: ${formatMinor(s.outstanding, this.currency)} can’t be recorded in Hatian because ${gone.displayName} was deactivated`,
+      });
+    }
+    return notes;
+  }
+
   /** Settling → Done. */
   doneGate(): Gate {
     const snapshot = this.activeSnapshot();
     if (!snapshot) return { ready: false, blockers: ["No frozen settlement"] };
     const name = (id: string) => this.member(id).displayName;
     const blockers: string[] = [];
+    const deactivated = new Map(this.deactivatedTransferNotes().map((n) => [n.edgeId, n.note]));
     for (const s of this.paymentLedger(snapshot)!.edgeStates()) {
       const label = `${name(s.edge.from)} → ${name(s.edge.to)}`;
       if (s.pending > 0n) blockers.push(`${label}: ${formatMinor(s.pending, this.currency)} awaiting confirmation`);
       if (s.disputed) blockers.push(`${label}: a rejected report is unresolved`);
-      if (s.outstanding > 0n) blockers.push(`${label}: ${formatMinor(s.outstanding, this.currency)} not yet confirmed received`);
+      if (s.outstanding > 0n) blockers.push(deactivated.get(s.edge.id) ?? `${label}: ${formatMinor(s.outstanding, this.currency)} not yet confirmed received`);
     }
     blockers.push(...this.cashGate().blockers);
     const remaining = this.remainingNets(snapshot.shares.map((s) => [s.memberId, s.netCentavos] as const));

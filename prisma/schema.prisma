@@ -155,7 +155,8 @@ model Member {
   event              Event     @relation("EventMembers", fields: [eventId], references: [id], onDelete: Cascade)
   /// Stable participant order used for deterministic tie-breaking and netting.
   seq                Int
-  /// Current browser binding; null after deactivation.
+  /// Current browser binding; null for a guest. Kept after deactivation, so that
+  /// browser is told its access ended instead of joining again as someone new (D76).
   actorId            String?
   actor              Actor?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
   displayName        String    @db.VarChar(40)

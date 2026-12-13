@@ -25,6 +25,7 @@ export function eventActions(
   const event = agg.record;
   const snapshot = agg.activeSnapshot();
   const edgeStates = agg.paymentLedger(snapshot)?.edgeStates() ?? [];
+  const returns = snapshot ? agg.returnEdgeIds(snapshot) : null;
   return new NextActions({
     phase: event.phase,
     cancelled: event.cancelled,
@@ -54,6 +55,7 @@ export function eventActions(
         from: edge.fromMemberId,
         to: edge.toMemberId,
         amount: edge.amountCentavos,
+        returning: returns?.has(edge.id),
         verified: state.verified,
         pending: state.pending,
         capacity: state.capacity,
@@ -70,5 +72,6 @@ export function eventActions(
       .map((r) => ({ id: r.id, from: r.senderMemberId, to: r.recipientMemberId, amount: r.amountCentavos, paid: paid(r), status: r.status, version: r.version, dispute: r.dispute })),
     withPaymentDetails,
     freezeBlockers: gates.freeze?.blockers ?? [],
+    payBlockers: agg.phase === "SETTLING" ? agg.deactivatedTransferNotes().map((n) => n.note) : [],
   });
 }

@@ -17,7 +17,7 @@ test("organizer hands a replacement key to the same member on a new phone", asyn
 
   await organizer.page.goto(`/e/${event.eventId}`);
   await organizer.page.getByRole("navigation", { name: "Event sections" }).getByRole("button", { name: "People" }).click();
-  await organizer.page.getByRole("button", { name: "View Juan", exact: true }).click();
+  await organizer.page.getByRole("button", { name: /^View Juan\b/ }).click();
   await organizer.page.getByRole("button", { name: "Reissue access for Juan", exact: true }).click();
   const confirm = organizer.page.getByRole("dialog", { name: "Reissue access for Juan", exact: true });
   await expect(confirm.getByRole("button", { name: "Make replacement key" })).toBeDisabled();

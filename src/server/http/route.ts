@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { DomainError } from "@/domain/errors";
 import { config, configProblems } from "../config";
 import { container, AppContainer } from "../container";
+import { RATE_RULES } from "../security/RateLimiter";
 import { SESSION_COOKIE, SESSION_TTL_MS } from "../auth/SessionManager";
 import { HttpError, RateLimitedError, UnauthenticatedError, statusFor } from "./HttpError";
 
@@ -177,10 +178,21 @@ export function route<P = Record<string, string>>(handler: Handler<P>, options: 
       const rawActAs = req.headers.get(ACT_AS_HEADER)?.trim() || null;
       if (rawActAs && !/^[a-z0-9]{1,40}$/i.test(rawActAs)) throw new HttpError(400, "bad_act_as", "Unknown person");
       const actAs = rawActAs;
+      // Count the signed-in person once, not each event, guest or call to a
+      // context helper. Resolve lazily: wrong join/recovery codes must not make
+      // identities. This runs before any event lock or transaction.
+      let budget: Promise<void> | undefined;
+      const admit = async (actorId: string) => {
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          budget ??= app.limiter.hit(RATE_RULES.writesPerActor, createHash("sha256").update(`actor:${actorId}`).digest("hex"));
+          await budget;
+        }
+        return actorId;
+      };
       let actorCache: string | null | undefined;
       const resolveActor = async () => {
         if (actorCache === undefined) actorCache = await app.sessions.resolve(cookieToken);
-        return actorCache;
+        return actorCache ? admit(actorCache) : null;
       };
       const ctx: RouteContext<P> = {
         req,
@@ -205,7 +217,7 @@ export function route<P = Record<string, string>>(handler: Handler<P>, options: 
           const issued = await app.sessions.issueForNewActor();
           newSession = issued;
           actorCache = issued.actorId;
-          return issued.actorId;
+          return admit(issued.actorId);
         },
         async json<T>() {
           const type = req.headers.get("content-type") ?? "";

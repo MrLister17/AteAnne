@@ -36,6 +36,7 @@ export interface NextActionInput {
     from: string;
     to: string;
     amount: bigint;
+    returning?: boolean;
     verified: bigint;
     pending: bigint;
     capacity: bigint;
@@ -60,6 +61,12 @@ export interface NextActionInput {
   withPaymentDetails: string[];
   /** The freeze gate's own wording, used only when a wait can't be pinned on a person. */
   freezeBlockers: string[];
+  /**
+   * Transfers nobody can record in Hatian anymore because someone in them was
+   * deactivated (D76), worded for people; shown only when a wait during Pay
+   * can't be pinned on a person.
+   */
+  payBlockers?: string[];
 }
 
 /** One thing one person can do now. */
@@ -76,7 +83,7 @@ export type Task =
   | { kind: "shareDetails" }
   | { kind: "confirmCash"; reportId: string; reportVersion: number; fromId: string; amount: bigint; paid?: { currency: string; amount: bigint } | null }
   | { kind: "sortOutCash"; reportId: string; disputeId: string; disputeVersion: number; withId: string; amount: bigint; recordAgain: boolean }
-  | { kind: "pay"; transferId: string; toId: string; amount: bigint; received: bigint };
+  | { kind: "pay"; transferId: string; toId: string; amount: bigint; received: bigint; returning?: boolean };
 
 export interface Waiting {
   kind: "waiting";
@@ -148,7 +155,8 @@ export class NextActions {
     if (step === "pay") {
       const sent = f.transfers.find((t) => t.from === memberId && !t.settled && t.pending > 0n);
       if (sent) waiting.sent = { transferId: sent.id, toId: sent.to, amount: sent.pending, left: sent.capacity };
-      const incoming = f.transfers.find((t) => t.to === memberId && !t.settled && t.pending === 0n && !t.disputed);
+      // Someone deactivated can't pay in Hatian anymore, so they aren't shown as on their way (D76).
+      const incoming = f.transfers.find((t) => t.to === memberId && !t.settled && t.pending === 0n && !t.disputed && this.isActive(t.from));
       if (incoming) waiting.incoming = { transferId: incoming.id, fromId: incoming.from, amount: incoming.capacity };
     }
     return waiting;
@@ -159,10 +167,15 @@ export class NextActions {
     return this.input.members.filter((m) => m.active).map((m) => ({ memberId: m.id, tasks: this.tasksFor(m.id) }));
   }
 
-  /** Why the bill can't freeze when no person has anything left to do (e.g. no receipts yet). */
+  /**
+   * Why the bill can't move on when no person has anything left to do: no
+   * receipts yet, or during Pay, money owed by or to someone deactivated (D76).
+   */
   unattributed(): string[] {
     const f = this.input;
-    if (!STEP_ONE.includes(f.phase) || f.cancelled || f.freezeReady) return [];
+    if (f.cancelled) return [];
+    if (f.phase === "SETTLING") return f.doneReady ? [] : (f.payBlockers ?? []);
+    if (!STEP_ONE.includes(f.phase) || f.freezeReady) return [];
     return f.freezeBlockers;
   }
 
@@ -188,8 +201,8 @@ export class NextActions {
       }
     }
     for (const r of f.receipts) {
-      // Whoever typed a receipt fixes its numbers; an equal split someone disagreed with is the organizer's call.
-      if (!r.reconciled && r.authorId === memberId) out.push({ kind: "fixReceipt", receiptId: r.id, label: r.label, reason: "doesntAddUp" });
+      // Whoever typed a receipt fixes its numbers (the organizer, once they were deactivated); an equal split someone disagreed with is the organizer's call.
+      if (!r.reconciled && (r.authorId === memberId || (f.ownerId === memberId && !this.isActive(r.authorId)))) out.push({ kind: "fixReceipt", receiptId: r.id, label: r.label, reason: "doesntAddUp" });
       else if (r.reconciled && r.equalSplit && f.ownerId === memberId && r.answers.some((a) => a.kind === "NONE" && !a.stale && this.isActive(a.memberId) && (!r.participantMemberIds || r.participantMemberIds.includes(a.memberId)))) {
         out.push({ kind: "fixReceipt", receiptId: r.id, label: r.label, reason: "disagreed" });
       }
@@ -245,10 +258,13 @@ export class NextActions {
       if (t.to !== memberId) continue;
       for (const r of t.pendingReports) out.push({ kind: "confirmReceived", transferId: t.id, reportId: r.id, reportVersion: r.version, fromId: t.from, amount: r.amount, ...(r.paid ? { paid: r.paid } : {}) });
     }
-    if (!f.withPaymentDetails.includes(memberId) && f.transfers.some((t) => t.to === memberId && !t.settled)) out.push({ kind: "shareDetails" });
+    // Only someone still on the roster can pay through Hatian, and only to someone who can confirm it (D76).
+    if (!f.withPaymentDetails.includes(memberId) && f.transfers.some((t) => t.to === memberId && !t.settled && this.isActive(t.from))) out.push({ kind: "shareDetails" });
     for (const t of f.transfers) {
+      // A pending cash decision could replace the plan; don't direct a return yet.
+      if (t.returning && f.cash?.length) continue;
       // A pending report may already be real money on its way: never ask for a second transfer while it waits.
-      if (t.from === memberId && !t.settled && !t.disputed && t.pending === 0n && t.capacity > 0n) out.push({ kind: "pay", transferId: t.id, toId: t.to, amount: t.capacity, received: t.verified });
+      if (t.from === memberId && !t.settled && !t.disputed && t.pending === 0n && t.capacity > 0n && this.isActive(t.to)) out.push({ kind: "pay", transferId: t.id, toId: t.to, amount: t.capacity, received: t.verified, ...(t.returning ? { returning: true } : {}) });
     }
     return out;
   }
