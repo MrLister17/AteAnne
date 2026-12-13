@@ -10,6 +10,11 @@ _Last updated: 2026-12-13 Manila (D76)_
 - A deactivated or removed phone (or a deleted event) shows "You can’t open this event here" on the next refresh: that comes from the denied-refresh handling in `EventApp.fetchView` that ChatGPT's #12 added, so deactivation needed no client change of its own there.
 - Open for the owner, not built: closing out money owed by or to someone deactivated (no reactivation, and the organizer can't record it for them, so the event can't reach Done and is deleted after 30 days); whether a held receipt should ever be correctable; whether other people's claim changes on a held receipt should be blocked. See D76.
 
+## Script nonces (#14, D75a)
+
+- `src/proxy.ts` sends one policy to the renderer and the browser. `src/server/security/contentSecurityPolicy.ts` also supplies the baseline for API responses and static assets in `next.config.ts`. Keep `connection()` in the root layout and avoid forcing `/offline` static.
+- The offline copy in shell v4 includes the original response policy. After a fresh installation, try a saved theme, go offline, navigate to Join and reconnect. Join should open automatically. See `tests/e2e/script-policy.spec.ts`.
+
 ## Appearance: Match my phone, Light or Dark (D75, unreleased)
 
 - The picker is at the bottom of the start screen (`src/app/page.tsx`), built from the new `SegmentedChoice` radio group in `src/ui/components/ui.tsx`. Reuse it for any other one-of-a-few choice; keep `.segmented > button[aria-pressed]` for on/off pairs.
@@ -17,7 +22,7 @@ _Last updated: 2026-12-13 Manila (D76)_
 - `src/ui/theme/Appearance.tsx` has the picker and `ThemeSync`, rendered once in the root layout and in `global-error.tsx`. It puts the choice back when React resets `<html>` or `<head>` (the development remount, or a client render of the whole page after an error) and follows other tabs.
 - Dark tokens live once, in `@variant dark` inside `:root` in `globals.css`. Change them there; the custom `dark` variant at the top of the file expands them for both the phone's dark mode and a chosen Dark. Keep `--bg` equal to `THEME_COLOR` in `theme.ts` (a unit test checks it) so the browser bar matches the page.
 - The chosen theme's `theme-color` meta is spelled `rgb()` on purpose: React 19 adopts an existing `<meta>` with the same name and content when it mounts the layout's metas, and could remove ours. Don't "tidy" it to hex.
-- If the Content-Security-Policy moves to nonces or hashes (backlog item "Stricter Content Security Policy"), add the theme script's `sha256` hash to `script-src`; the CSP test in `tests/unit/theme.test.ts` prints the exact value. A hash also works on statically rendered pages such as the start screen, where a per-request nonce can't be added.
+- The policy hashes `THEME_SCRIPT` directly (D75a). If you change the snippet, keep it in sync with the picker and run the theme and script policy tests.
 - Not checked from this session: iOS Safari and Android Chrome on real phones (the browser bar colour in particular), and `global-error.tsx` when it is rendered on the server, where a chosen theme may show only after the page loads.
 
 ## Reason sheets (D72g)

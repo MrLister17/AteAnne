@@ -90,7 +90,7 @@ describe("service worker", () => {
 
   it("installs the offline page with its scripts and styles, skipping the noModule polyfill", async () => {
     await sw.lifecycle("install");
-    const shell = sw.named.get("hatian-shell-v3")!;
+    const shell = sw.named.get("hatian-shell-v4")!;
     expect(await (await shell.match("/offline"))!.text()).toContain("offline");
     expect(await shell.match("/_next/static/chunks/main.js")).toBeTruthy();
     expect(await shell.match("/_next/static/chunks/app.css")).toBeTruthy();
@@ -104,6 +104,19 @@ describe("service worker", () => {
     await sw.lifecycle("activate");
     expect(await sw.caches.keys()).toEqual(["hatian-static"]);
     expect(sw.self.registration.navigationPreload.enable).toHaveBeenCalled();
+  });
+
+  it("replaces the old offline page with the new document and its matching policy", async () => {
+    await (await sw.caches.open("hatian-shell-v3")).put("/offline", ok("old"));
+    const policy = "script-src 'self' 'nonce-dGVzdA=='";
+    const html = OFFLINE_HTML.replace("<script ", '<script nonce="dGVzdA==" ');
+    net.set("/offline", () => new Response(html, { headers: { "Content-Security-Policy": policy } }));
+    await sw.lifecycle("install");
+    await sw.lifecycle("activate");
+
+    const fallback = await sw.dispatch("/join", { mode: "navigate" });
+    expect(fallback!.headers.get("Content-Security-Policy")).toBe(policy);
+    expect(await fallback!.text()).toBe(html);
   });
 
   it("never touches API calls or writes", async () => {
@@ -141,7 +154,7 @@ describe("service worker", () => {
 
   it("refreshes a stale offline page after a successful page load", async () => {
     await sw.lifecycle("install");
-    const shell = sw.named.get("hatian-shell-v3")!;
+    const shell = sw.named.get("hatian-shell-v4")!;
     await shell.put("/__hatian-shell-refreshed", new Response("0"));
     net.set("/offline", () => ok(OFFLINE_HTML.replace("main.js", "main2.js")));
     net.set("/_next/static/chunks/main2.js", () => ok("js2", "text/javascript"));
