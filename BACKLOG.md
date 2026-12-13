@@ -6,6 +6,8 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
+- **F5 measurement only** [claimed: chatgpt, 2026-12-13] Add an aggregate count to the owner runbook and test it with synthetic data. Cleanup stays open.
+
 ## Ready to take
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
