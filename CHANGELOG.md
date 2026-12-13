@@ -44,6 +44,11 @@ Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` al
 - Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
 - Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
 
+### Allow only the expected inline scripts (2026-12-13 Manila, #14)
+
+- Each rendered page gets a fresh script nonce. The saved Light or Dark choice still applies before the first paint because the policy also allows the exact theme script from #16.
+- Pages now render on request. The installed app refreshes its public offline copy with the matching policy. The style rules, private API responses and same-origin analytics stay as before. See [D75a](docs/decisions.md) and the [test report](docs/test-report.md).
+
 ### Appearance: Match my phone, Light or Dark (2026-12-13 Manila) · branch `claude/theme-colour`
 
 Decision **D75**. No migration, server or money-rule change. New UI copy: the Appearance group with Match my phone, Light and Dark.

@@ -1,8 +1,6 @@
 import { Brand, PageShell } from "@/ui/components/Shell";
 import { ReloadButton } from "@/ui/pwa/ReloadButton";
 
-export const dynamic = "force-static";
-
 export default function Offline() {
   return (
     <PageShell>

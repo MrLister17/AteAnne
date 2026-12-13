@@ -10,7 +10,6 @@ See open pull requests; each one's body names its claim.
 
 - **F3 Private browser cache for QR bytes:** let the payment QR image be cached privately in the browser.
 - **F5 Orphan browser sessions:** clean up Actor rows that never joined an event.
-- **Stricter Content Security Policy:** drop `'unsafe-inline'` for scripts by using nonces.
 - **Delete an event after payments** once every member approves.
 - **Correction proposals:** accept or decline an organizer's correction instead of direct audited edits.
 - **Several funders on one receipt** and pooled advances.
@@ -41,10 +40,11 @@ See open pull requests; each one's body names its claim.
 
 - **F3 / F5:** follow the [S9 measurement gates](docs/sprint-s9-plan.md). Check QR reads and decide whether an image may outlast access by ten minutes. Establish the orphan count and ask before deleting records, including any attached Quick Split retry state.
 - **Payment and correction policy:** no deletion after payments without an explicit retention decision. Agree on who can approve a correction, how changes invalidate votes and how history is retained before replacing audited edits. Multiple funders and pooled advances are outside [v1 scope](docs/requirements.md) and need allocation rules from Yvan.
-- **Layout work:** finish the theme change in #16 before applying #14 or Apple startup links to the same root layout.
+- **Layout work** for iOS should keep #16’s pre-paint theme script and #14’s request-time rendering.
 
 ## Completed this session
 
+- **Per-page script nonces** [claimed: chatgpt, 2026-12-13] in #14 (D75a). The exact pre-paint theme script remains allowed and the public offline page retains its matching policy.
 - **F6 Reason sheets** [claimed: chatgpt, 2026-12-13] in #20. Correcting a bill and undoing either kind of confirmation now use labelled sheets ([S9 follow-up](docs/sprint-s9-plan.md)).
 - **Quick split recovery after a retry** [claimed: chatgpt, 2026-12-13] in #17. No automatic rotation; an explicit replacement is protected against delayed replies.
 - **F8 Return-transfer wording** [claimed: chatgpt, 2026-12-13] in #13. Clearly attributable overpayments say “Give back” and pending returns wait for confirmation.
