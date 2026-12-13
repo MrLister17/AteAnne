@@ -100,8 +100,9 @@ export class QueryService {
     const organizer = view.members.find((m) => m.isOwner)?.displayName ?? "the organizer";
     const marked = (r: { method: string; markedSettled: boolean }) =>
       r.markedSettled ? { method: "OUTSIDE_HATIAN", markedSettledBy: organizer } : { method: r.method, markedSettledBy: null };
+    const anyMarked = [...view.paymentHistory, ...(view.settlement?.edges ?? []).flatMap((e) => e.reports)].some((r) => r.markedSettled);
     const statement = {
-      notice: "Hatian manual record, not a bank statement: payments are participant reports confirmed by recipients, except money with someone deactivated that the organizer marked settled outside Hatian",
+      notice: `Hatian manual record, not a bank statement: payments are participant reports confirmed by recipients${anyMarked ? ", except money with someone deactivated that the organizer marked settled outside Hatian" : ""}`,
       exportedAt: new Date().toISOString(),
       event: { title: view.event.title, phase: view.event.phase, cancelled: view.event.cancelled, financialVersion: view.event.financialVersion, currency: ccy },
       members: view.members.map((m) => ({ id: m.id, seq: m.seq, displayName: m.displayName, active: m.active })),

@@ -227,6 +227,9 @@ describe("marking settled", () => {
   it("history, Activity and exports say the organizer marked it, never that cash was confirmed", async () => {
     const f = await frozen();
     await deactivate(f.Mark.actorId, f.eventId, f.Juan.memberId);
+    // Until something is marked, the export reads exactly as before.
+    const before = JSON.parse((await app.queries.export(f.Ana.actorId, f.eventId, "json")).body);
+    expect(before.notice).toBe("Hatian manual record, not a bank statement: payments are participant reports confirmed by recipients");
     const { reportId } = await markSettled(f, f.benToJuan);
 
     const audit = await db.auditEvent.findMany({ where: { eventId: f.eventId, type: "payment.marked_settled" } });
@@ -236,7 +239,7 @@ describe("marking settled", () => {
     expect((await app.queries.activity(f.Ana.actorId, f.eventId))[0]).toMatchObject({ type: "payment.marked_settled", actorMemberId: f.Mark.memberId, onBehalfOf: null, forMemberId: null });
 
     const json = JSON.parse((await app.queries.export(f.Ana.actorId, f.eventId, "json")).body);
-    expect(json.notice).toMatch(/marked settled outside Hatian/);
+    expect(json.notice).toBe("Hatian manual record, not a bank statement: payments are participant reports confirmed by recipients, except money with someone deactivated that the organizer marked settled outside Hatian");
     const transfer = json.settlement.transfers.find((t: { from: string; to: string }) => t.from === "Ben" && t.to === "Juan");
     expect(transfer).toMatchObject({ amount: "200.00", verified: "200.00", pending: "0.00" });
     expect(transfer.reports).toEqual([expect.objectContaining({ amount: "200.00", method: "OUTSIDE_HATIAN", markedSettledBy: "Mark", status: "VERIFIED", reversed: false })]);
