@@ -6,7 +6,7 @@ Improvements still open. Claim an item before starting it (see [AGENTS.md](AGENT
 
 See open pull requests; each one's body names its claim.
 
-- **Deactivate a member who has money records** (FR-18 / AT-19): remove access, keep the money history. [claimed: claude, 2026-12-13]
+- **Settle money with a deactivated member:** the organizer marks a payment to or from someone deactivated as settled, so the event can reach Done (Yvan chose this on 2026-12-13). [claimed: claude, 2026-12-13]
 
 ## Ready to take
 
@@ -20,6 +20,7 @@ See open pull requests; each one's body names its claim.
 
 ## Done
 
+- **Deactivate a member who has money records** (FR-18 / AT-19): access ends, money history stays (#19, D76).
 - **Appearance choice:** Match my phone, Light or Dark on the start screen (#16, D75).
 - **Dev tooling audit:** updated `cross-spawn`, `minimatch` and `typescript-eslint` in the lockfile (#18). One finding stays: `effect` inside the Prisma command-line tool, whose only fix is moving Prisma back to 6.x.
 - **F2a Lighter event-screen refreshes:** unchanged event views answer 304 (#7, D73).
