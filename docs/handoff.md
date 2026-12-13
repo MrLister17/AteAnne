@@ -10,6 +10,11 @@ _Last updated: 2026-12-13 Manila (D76)_
 - A deactivated or removed phone (or a deleted event) shows "You can’t open this event here" on the next refresh: that comes from the denied-refresh handling in `EventApp.fetchView` that ChatGPT's #12 added, so deactivation needed no client change of its own there.
 - Open for the owner, not built: closing out money owed by or to someone deactivated (no reactivation, and the organizer can't record it for them, so the event can't reach Done and is deleted after 30 days); whether a held receipt should ever be correctable; whether other people's claim changes on a held receipt should be blocked. See D76.
 
+## iOS startup images (#23, D75b)
+
+- `src/ui/pwa/startupImages.ts` lists portrait CSS sizes and scales. The layout and static image route use the same list. A new size gets portrait, landscape, light and dark PNGs at build time.
+- On an iPhone or iPad with a fresh test profile, use Safari → Share → Add to Home Screen. Open from the icon in each system appearance, including landscape where supported. Check the centred receipt and the transition to a saved theme. Browser tests cover image selection and decoding. Native launch and OS caching remain unverified.
+
 ## Script nonces (#14, D75a)
 
 - `src/proxy.ts` sends one policy to the renderer and the browser. `src/server/security/contentSecurityPolicy.ts` also supplies the baseline for API responses and static assets in `next.config.ts`. Keep `connection()` in the root layout and avoid forcing `/offline` static.

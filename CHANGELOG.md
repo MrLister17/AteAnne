@@ -32,6 +32,11 @@ Decision **D76**. FR-18 and AT-19 are now done. No migration (`Member.active` al
 - Updated `cross-spawn` (7.1.2), `minimatch` and `typescript-eslint` (8.75.0) in `package-lock.json` to clear `npm audit` findings. These are only used to build, lint and test, so the app behaves the same.
 - Left as is: the `effect` finding comes from the Prisma command-line tool, and the only offered fix moves Prisma back from 7 to 6, which would undo the database setup.
 
+### Home Screen startup images for iPhone and iPad (2026-12-13 Manila, #23)
+
+- Hatian offers a centred receipt on the light or dark background for 26 screen sizes in portrait and landscape. The startup image follows system appearance. The first page paint still honours a saved Light or Dark choice.
+- Next builds the PNGs from the existing app icon. The service worker installs without downloading the collection. See [D75b](docs/decisions.md) and the [test report](docs/test-report.md).
+
 ### Allow only the expected inline scripts (2026-12-13 Manila, #14)
 
 - Each rendered page gets a fresh script nonce. The saved Light or Dark choice still applies before the first paint because the policy also allows the exact theme script from #16.

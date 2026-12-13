@@ -60,7 +60,8 @@ test("PWA manifest and iOS meta are served", async ({ page, request }) => {
   expect(m.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
   await page.goto("/");
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
-  await expect(page.locator('meta[name="apple-mobile-web-app-capable"], meta[name="mobile-web-app-capable"]').first()).toHaveAttribute("content", "yes");
+  await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
+  await expect(page.locator('meta[name="mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute("content", /viewport-fit=cover/);
   expect((await request.get("/sw.js")).status()).toBe(200);
 });

@@ -32,6 +32,14 @@ After merging main (through #16, #18 and #21) into the branch: typecheck, 420 un
 - `npm audit` before: 11 findings (1 critical `cross-spawn`, 3 high in the Prisma CLI's `effect`, 7 moderate `minimatch`/`typescript-eslint`). After `npm audit fix` without `--force`: 3 high, all the same `effect` chain under `prisma`.
 - Only `package-lock.json` changed. Lint (no errors), typecheck, 378 unit tests, 140 integration tests and the production build passed.
 
+## iOS startup images, #23 (2026-12-13 Manila, D75b)
+
+- On `39652ac` plus the startup changes, reference, lint, typecheck, 424 unit tests, 158 integration tests, production build and 124 Playwright Chromium tests passed (iPhone 15 and 360 px Android, Node 22.24.0, isolated PostgreSQL 16.16).
+- The installed start URL `/?source=pwa` advertised 104 build-time PNGs in the HTML head. A pixel scan found a centred 192 or 288 px mark in every file. The browser test checked every response, image type, pixel size and opacity, plus a 404 for an unknown filename. Chromium installed the worker without requesting any startup PNGs. The sample split prefetch contained no repeated startup links.
+- Three focused unit tests passed, including the receipt’s alignment on an odd-width screen. Two focused browser tests passed. The scale comparison uses the iPhone 11 and 11 Pro Max profiles at 414 × 896 CSS pixels. Playwright’s XR preset used 3×, so it could not exercise the 2× case.
+- In Linux WebKit 26.6 the rendered media queries matched one file in each of 156 combinations (26 screen profiles, two system appearances and three screen arrangements including both landscape axis conventions). From the app URL, WebKit decoded eight iPhone 15 and iPad Pro 11 PNGs with the expected size and corner colour.
+- Saved Light and Dark, sample split, offline fallback and retry worked in Chromium and WebKit. Five Chromium screenshots matched production `39652ac` byte for byte. This does not verify installation, launch or caching by iOS itself.
+
 ## Per-page script nonces, #14 (2026-12-13 Manila, D75a)
 
 - Node 22.24.0, PostgreSQL 16.16 on an isolated local database, Next 16.4.6. Against main through `01953ef`, the reference script, lint, typecheck, 421 unit tests, 158 integration tests, production build and 122 Playwright Chromium cases passed. The mobile suite covers iPhone 15 and 360 px Android. Both new cases in `script-policy.spec.ts` also passed three times each in isolation.

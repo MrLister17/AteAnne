@@ -65,6 +65,6 @@ Decisions: D53–D57. Requirements: S9-01–S9-07. Follow-up after production nu
 3. Organizer correction *proposals* (accept/decline objects) instead of direct audited edits.
 4. Post-payment append-only bill corrections are included in Sprint S7 above.
 5. Multiple funders on one receipt; pooled advances.
-6. iOS splash-screen images (`apple-touch-startup-image`) per device size.
+6. ~~iOS splash-screen images (`apple-touch-startup-image`) per device size.~~ Built in #23 (D75b).
 7. Object-storage adapter for `PrivateStorage` (e.g. S3-compatible, private bucket).
 8. Web push notifications ("Mark confirmed your payment"), which need a push service and user opt-in.
