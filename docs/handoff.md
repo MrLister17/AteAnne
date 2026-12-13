@@ -39,6 +39,10 @@ _Last updated: 2026-12-13 Manila (D77)_
 - The policy hashes `THEME_SCRIPT` directly (D75a). If you change the snippet, keep it in sync with the picker and run the theme and script policy tests.
 - Not checked from this session: iOS Safari and Android Chrome on real phones (the browser bar colour in particular), and `global-error.tsx` when it is rendered on the server, where a chosen theme may show only after the page loads.
 
+## F5 measurement (#24, D72h)
+
+- The [owner query](runbooks.md#f5-browser-identity-count) counts identities with neither a member nor a live session, including a breakdown by Quick Split retry state. The integration test runs the same SQL against temporary tables. Production counts are unknown and the cleanup job is unchanged.
+
 ## Reason sheets (D72g)
 
 - Bill correction keeps the original financial version. Both ordinary and cash payment reversals keep their original IDs. If a version changes, reopen the sheet only after checking the updated bill. See the [session note](handoff/2026-12-13-chatgpt.md) for outstanding decisions.

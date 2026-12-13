@@ -9,4 +9,5 @@
 - F6 (#20) collects correction and reversal reasons in the app rather than browser prompts. The existing permission gates and immutable settlement history still apply.
 - #14 (D75a) works with #16’s Appearance choice. Every newly rendered HTML document gets its own script nonce, including the public offline fallback. The manifest and icons stay static.
 - #23 (D75b) supplies iPhone and iPad startup images in both orientations and system appearances. A native Home Screen launch still needs a device check. See the [dated handoff](docs/handoff/2026-12-13-chatgpt.md) for the latest merges and remaining owner decisions.
+- #24 (D72h) adds a [read-only count for F5](docs/runbooks.md#f5-browser-identity-count), tested on synthetic data. Production counts and any cleanup decision remain with the owner.
 - Production health and deployed revisions are recorded on each merged PR. No private live event is used for testing.
