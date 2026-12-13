@@ -7,7 +7,7 @@ import { useEvent, useInlineAction, type View } from "./EventContext";
 import { cashAmount, isTask, myTaskLine, namesList, receivedAmount, taskDestination, taskLine, waitingSentence, type NextView, type TaskView } from "./next";
 import { CashDisputeCard } from "./CashPayments";
 import { ReminderButton } from "./ReminderPanel";
-import { DidntArriveSheet } from "./SettlementSection";
+import { DidntArriveSheet, anyMarkedSettled } from "./SettlementSection";
 
 type Where = "home" | "claim" | "pay";
 
@@ -20,7 +20,7 @@ export function NextCard({ where, balance }: { where: Where; balance?: ReactNode
   const { view } = useEvent();
   const next = view.next;
   // On Pay the transfer card itself is the action (or already says "Sent · Waiting for Mark"); it is highlighted instead.
-  if (where === "pay" && isTask(next) && (next.kind === "pay" || next.kind === "confirmReceived" || next.kind === "sortOut")) return null;
+  if (where === "pay" && isTask(next) && (next.kind === "pay" || next.kind === "confirmReceived" || next.kind === "sortOut" || next.kind === "markSettled")) return null;
   if (where === "pay" && next.kind === "waiting" && (next.sent || next.incoming)) return null;
   return (
     <section className="card space-y-3 border-violet/40 p-4" aria-labelledby="next-for-you" data-testid="next-card" data-next={next.kind}>
@@ -168,7 +168,10 @@ function NextBody({ next, where }: { next: NextView; where: Where }) {
     case "closed":
       return (
         <>
-          <Status title="All paid and closed" line="Every payment was confirmed by the person who got it" />
+          <Status
+            title="All paid and closed"
+            line={anyMarkedSettled(view) ? "Every payment was confirmed by the person who got it or marked settled by the organizer" : "Every payment was confirmed by the person who got it"}
+          />
           {where !== "pay" && (
             <Button full variant="secondary" onClick={() => goTo("money")}>
               See summary
@@ -363,6 +366,27 @@ function TaskBody({ task, where, onNavigate }: { task: TaskView; where: Where; o
           <Button full icon="wallet" onClick={() => goTo("money", { payDetails: true })}>
             Add cash or QR
           </Button>
+        </>
+      );
+    }
+    case "markSettled": {
+      // Someone in it was deactivated, so only the organizer can close it (D77).
+      const gone = [task.fromId, task.toId].find((id) => view.members.find((m) => m.id === id)?.active === false);
+      const who = (id: string) => (id === me.memberId ? "you" : name(id));
+      return (
+        <>
+          <Status
+            title={`Was ${money(task.amount)} from ${who(task.fromId)} to ${who(task.toId)} settled outside Hatian?`}
+            line={gone ? `${name(gone)} was deactivated, so only you can mark it settled` : null}
+          />
+          {where !== "pay" && (
+            <Button full icon="check" onClick={() => {
+              onNavigate?.();
+              goTo("money", { transferId: task.transferId });
+            }}>
+              Open payment
+            </Button>
+          )}
         </>
       );
     }

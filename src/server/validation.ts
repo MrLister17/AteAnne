@@ -61,6 +61,25 @@ export const setAdminSchema = z.object({ isAdmin: z.boolean() });
 /** Deactivating someone can’t be undone, so the request must say it was confirmed (D76). */
 export const deactivateMemberSchema = z.object({ confirmed: z.literal(true) }).strict();
 
+/**
+ * The organizer marks what's left of a transfer with someone deactivated as
+ * settled outside Hatian (D77). It can't be undone, so the request says it was
+ * confirmed and repeats the amount and event version the organizer saw. A
+ * transfer can add up several receipts, so its amount isn't held to one
+ * receipt's bound.
+ */
+export const markSettledSchema = z
+  .object({
+    confirmed: z.literal(true),
+    amount: z
+      .string()
+      .regex(/^\d{1,18}$/, "Money must be a decimal string of centavos")
+      .transform((s) => BigInt(s))
+      .refine((v) => v > 0n, "Amount must be positive"),
+    expectedFinancialVersion: z.number().int().positive(),
+  })
+  .strict();
+
 export const updateMeSchema = z.object({
   displayName: displayName.optional(),
   intent: intent.optional(),

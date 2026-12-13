@@ -26,6 +26,8 @@ export function eventActions(
   const snapshot = agg.activeSnapshot();
   const edgeStates = agg.paymentLedger(snapshot)?.edgeStates() ?? [];
   const returns = snapshot ? agg.returnEdgeIds(snapshot) : null;
+  // What the organizer can mark settled outside Hatian right now (D77).
+  const markable = agg.markableTransfers();
   return new NextActions({
     phase: event.phase,
     cancelled: event.cancelled,
@@ -65,6 +67,7 @@ export function eventActions(
         pendingReports: edge.reports
           .filter((r) => r.status === "REPORTED")
           .map((r) => ({ id: r.id, version: r.version, amount: r.amountCentavos, paid: paid(r) })),
+        markable: markable.get(edge.id)?.blockers.length === 0,
       };
     }),
     cash: event.cashReports

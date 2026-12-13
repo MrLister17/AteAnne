@@ -45,6 +45,8 @@ export interface NextActionInput {
     dispute: { status: string; senderChoice: string | null; recipientChoice: string | null } | null;
     /** `amount` is the credit (settle-up currency); `paid` is set when the money was sent in another currency. */
     pendingReports: { id: string; amount: bigint; version: number; paid?: { currency: string; amount: bigint } | null }[];
+    /** Someone in it was deactivated and the organizer can mark what's left settled outside Hatian now (D77). */
+    markable?: boolean;
   }[];
   /** Event-level cash handoffs still waiting for a decision (D64): pending reports and unresolved disputes. */
   cash?: {
@@ -83,7 +85,8 @@ export type Task =
   | { kind: "shareDetails" }
   | { kind: "confirmCash"; reportId: string; reportVersion: number; fromId: string; amount: bigint; paid?: { currency: string; amount: bigint } | null }
   | { kind: "sortOutCash"; reportId: string; disputeId: string; disputeVersion: number; withId: string; amount: bigint; recordAgain: boolean }
-  | { kind: "pay"; transferId: string; toId: string; amount: bigint; received: bigint; returning?: boolean };
+  | { kind: "pay"; transferId: string; toId: string; amount: bigint; received: bigint; returning?: boolean }
+  | { kind: "markSettled"; transferId: string; fromId: string; toId: string; amount: bigint };
 
 export interface Waiting {
   kind: "waiting";
@@ -124,7 +127,8 @@ const STEP_ONE: Phase[] = ["COLLECTING", "ALLOCATING", "REVIEWING"];
  * answer a receipt → fix your receipt → say you're done adding receipts →
  * organizer: Everyone's here → organizer: freeze (after a correction, or an
  * event from before v0.7). Step 2 order: sort out a disputed payment →
- * confirm money that arrived → share how you get paid → pay.
+ * confirm money that arrived → share how you get paid → pay → organizer:
+ * mark money with someone deactivated settled (D77).
  */
 export class NextActions {
   constructor(private readonly input: NextActionInput) {}
@@ -265,6 +269,10 @@ export class NextActions {
       if (t.returning && f.cash?.length) continue;
       // A pending report may already be real money on its way: never ask for a second transfer while it waits.
       if (t.from === memberId && !t.settled && !t.disputed && t.pending === 0n && t.capacity > 0n && this.isActive(t.to)) out.push({ kind: "pay", transferId: t.id, toId: t.to, amount: t.capacity, received: t.verified, ...(t.returning ? { returning: true } : {}) });
+    }
+    // Nobody can pay or confirm these in Hatian anymore, so they wait on the organizer (D77). Nothing is pending on a markable transfer, so what's left is its capacity.
+    if (memberId === f.ownerId) {
+      for (const t of f.transfers) if (t.markable && t.capacity > 0n) out.push({ kind: "markSettled", transferId: t.id, fromId: t.from, toId: t.to, amount: t.capacity });
     }
     return out;
   }

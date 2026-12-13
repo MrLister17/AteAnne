@@ -26,7 +26,7 @@ A mobile-first, installable web app (iPhone-first PWA) where people claim what t
 *Not yet measured.* Sample size, completion, accuracy vs manual calc, time to verified settlement.
 
 ## Limitations (honest)
-One payer per receipt; manual entry and manual verification; trusted-circle identity (no accounts); corrections require resolved payment reports/disputes and fresh approval; Done stays read-only; money owed by or to a deactivated person can't be recorded in the app.
+One payer per receipt; manual entry and manual verification; trusted-circle identity (no accounts); corrections require resolved payment reports/disputes and fresh approval; Done stays read-only; money owed by or to a deactivated person can't be paid or confirmed in the app, only marked settled by the organizer once it's sorted out outside it (D77).
 
 ## Links
 Repository · CI · (deployed URL when it exists) · Kulayan and the Lucena commute guide are separate projects.

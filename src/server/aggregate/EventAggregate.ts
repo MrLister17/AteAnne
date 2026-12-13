@@ -1,7 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { EventCalculation, EventLedger } from "@/domain/event/EventLedger";
 import { Phase, PhaseMachine } from "@/domain/event/PhaseMachine";
-import { LedgerDispute, LedgerReport, PaymentLedger } from "@/domain/payments/PaymentLedger";
+import { EdgeState, LedgerDispute, LedgerReport, PaymentLedger } from "@/domain/payments/PaymentLedger";
+import { MarkSettledPolicy, type MarkableTransfer, type MarkingEvent } from "@/domain/payments/MarkSettledPolicy";
 import { ReconciliationResult, ReceiptReconciler } from "@/domain/receipt/ReceiptReconciler";
 import type { ReceiptInput } from "@/domain/receipt/types";
 import { PermissionError } from "@/domain/errors";
@@ -139,6 +140,11 @@ export class EventAggregate {
   /** Who may end whose access, and what must be finished first (D76). */
   get deactivation(): DeactivationPolicy {
     return new DeactivationPolicy(this.record.ownerMemberId);
+  }
+
+  /** Who may mark money with someone deactivated as settled outside Hatian, and when (D77). */
+  get markSettled(): MarkSettledPolicy {
+    return new MarkSettledPolicy(this.record.ownerMemberId, this.currency);
   }
 
   /** Organizer, or an admin: may add guests and act for them. */
@@ -500,7 +506,7 @@ export class EventAggregate {
   /**
    * Open transfers on the active statement with someone deactivated in them
    * (D76): nobody can report or confirm those payments in Hatian anymore, so
-   * the money stays owed and the event can't reach Done.
+   * the money stays owed until the organizer marks it settled (D77).
    */
   deactivatedTransferNotes(): { edgeId: string; note: string }[] {
     const snapshot = this.activeSnapshot();
@@ -512,10 +518,41 @@ export class EventAggregate {
       if (!gone) continue;
       notes.push({
         edgeId: s.edge.id,
-        note: `${this.member(s.edge.from).displayName} → ${this.member(s.edge.to).displayName}: ${formatMinor(s.outstanding, this.currency)} can’t be recorded in Hatian because ${gone.displayName} was deactivated`,
+        note: `${this.member(s.edge.from).displayName} → ${this.member(s.edge.to).displayName}: ${formatMinor(s.outstanding, this.currency)} can’t be paid and confirmed as usual because ${gone.displayName} was deactivated, so the organizer can mark it settled`,
       });
     }
     return notes;
+  }
+
+  /** The facts D77's rules need about one transfer on the active statement. */
+  markableTransfer(state: EdgeState): MarkableTransfer {
+    const person = (id: string) => {
+      const m = this.member(id);
+      return { name: m.displayName, active: m.active };
+    };
+    return { from: person(state.edge.from), to: person(state.edge.to), outstanding: state.outstanding, pending: state.pending, disputed: state.disputed };
+  }
+
+  /** The event facts D77's rules need. */
+  markingEvent(): MarkingEvent {
+    return { phase: this.phase, cancelled: this.record.cancelled, cashWaiting: this.hasCashOutstanding() };
+  }
+
+  /**
+   * Transfers on the active statement the organizer could mark settled
+   * outside Hatian (D77), by ID: what's left on each and what must happen
+   * first (empty when it can be marked now). Empty outside Pay or once cancelled.
+   */
+  markableTransfers(): Map<string, { amount: bigint; blockers: string[] }> {
+    const out = new Map<string, { amount: bigint; blockers: string[] }>();
+    const event = this.markingEvent();
+    if (event.phase !== "SETTLING" || event.cancelled) return out;
+    const policy = this.markSettled;
+    for (const state of this.paymentLedger()?.edgeStates() ?? []) {
+      const facts = this.markableTransfer(state);
+      if (policy.applies(facts)) out.set(state.edge.id, { amount: state.outstanding, blockers: policy.blockers(facts, event) });
+    }
+    return out;
   }
 
   /** Settling → Done. */
