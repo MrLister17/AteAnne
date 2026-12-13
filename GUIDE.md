@@ -251,7 +251,7 @@ Always run the checks in [section 10](#10-tests-and-checks) before pushing.
 | **Add an API endpoint** | Create `src/app/api/.../route.ts` using `route(async (ctx) => …)` and call a service method. Put rules in a service or domain class, not the route. |
 | **Let a GET answer 304 when nothing changed** | Pass `{ etag: true }` as the second argument of `route()` and read it on the phone with `api.getIfChanged` (D73). Only the event view does this now. |
 | **Add a new receipt scanner** (another AI) | Write a class implementing `ReceiptReader` (see `GroqReceiptReader.ts`), then add it to `chooseReceiptReader()` in `src/server/container.ts` |
-| **Security headers / CSP** | `next.config.ts` |
+| **Security headers / CSP** | `next.config.ts` and `src/server/security/contentSecurityPolicy.ts`, with a fresh script nonce per document in `src/proxy.ts` (D75a) |
 | **Daily cleanup time** | `crons` in `vercel.json` (UTC; `17 19 * * *` = 03:17 Manila). The job also refreshes exchange rates and freezes bills that were only waiting for one. |
 | **Add a currency** | Add it to `CURRENCIES` in `src/domain/money/Currency.ts` (code, name, symbol, 0 or 2 decimals). It must be one the ECB publishes, or the rate source must change too. Add a unit test. |
 | **Change the exchange-rate source** | Implement `RateProvider` (`src/server/fx/RateProvider.ts`, returns per-euro decimal text) and pick it in `chooseRateProvider()` in `container.ts`; or point `FX_RATES_URL` at another Frankfurter-compatible service. |

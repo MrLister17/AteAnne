@@ -11,7 +11,8 @@
  *   during a deploy can still load the screens it hasn't opened yet) and
  *   trimmed to the newest STATIC_MAX entries.
  */
-const SHELL_VERSION = "hatian-shell-v3";
+// Install the offline document and its new script policy together on upgrade.
+const SHELL_VERSION = "hatian-shell-v4";
 const STATIC_CACHE = "hatian-static";
 const STATIC_MAX = 160;
 const OFFLINE_URL = "/offline";

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import "./globals.css";
 import { ServiceWorkerRegistrar } from "@/ui/pwa/ServiceWorkerRegistrar";
 import { TutorialProvider } from "@/ui/tutorial/TutorialProvider";
@@ -37,7 +38,9 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // A prerendered document cannot carry the script nonce issued for this request.
+  await connection();
   return (
     // The theme script sets data-theme on <html> before React hydrates, hence suppressHydrationWarning (D75).
     <html lang="en-PH" suppressHydrationWarning>

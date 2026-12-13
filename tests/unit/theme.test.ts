@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import nextConfig from "../../next.config";
+import { contentSecurityPolicy } from "@/server/security/contentSecurityPolicy";
 import {
   applyThemeChoice,
   hexToRgb,
@@ -265,15 +265,11 @@ describe("theme script in <head> (D75)", () => {
     expect(() => runThemeScript("throws")).not.toThrow();
   });
 
-  it("is allowed by the Content-Security-Policy", async () => {
-    const rules = await nextConfig.headers!();
-    const csp = rules.flatMap((r) => r.headers).find((h) => h.key === "Content-Security-Policy")!.value;
+  it("allows the exact pre-paint script alongside the page nonce", () => {
+    const csp = contentSecurityPolicy("dGVzdA==");
     const scriptSrc = csp.split(";").map((d) => d.trim().split(/\s+/)).find(([name]) => name === "script-src")!.slice(1);
     const hash = `'sha256-${createHash("sha256").update(THEME_SCRIPT, "utf8").digest("base64")}'`;
-    // Browsers ignore 'unsafe-inline' as soon as a hash or nonce is listed, so the script then needs its own hash.
-    const strict = scriptSrc.some((source) => /^'(nonce|sha256|sha384|sha512)-/.test(source));
-    if (strict) expect(scriptSrc, `add ${hash} to script-src for the theme script`).toContain(hash);
-    else expect(scriptSrc).toContain("'unsafe-inline'");
+    expect(scriptSrc).toEqual(["'self'", "'nonce-dGVzdA=='", hash]);
   });
 });
 
