@@ -125,7 +125,7 @@ export function waitingSentence(w: WaitingView, name: (id: string) => string, cc
       case "sortOutCash":
         return `Waiting for ${who} to sort out a payment`;
       case "markSettled":
-        return `Waiting for ${who} to mark what ${name(only.task.fromId)} owes ${name(only.task.toId)} as settled`;
+        return `Waiting for ${who} to mark a payment settled`;
       case "pay":
         return only.task.returning ? `Waiting for ${who} to give money back to ${name(only.task.toId)}` : `Waiting for ${who} to pay ${name(only.task.toId)}`;
       default:
